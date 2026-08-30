@@ -74,7 +74,7 @@ extent in these files came out of a real response.
 
 ## The catalog
 
-**20 recipes, in 15 of the 16 published categories.** Every recipe here is researched, data-verified, and
+**38 recipes, in 15 of the 16 published categories.** Every recipe here is researched, data-verified, and
 has been built into a working application at least once.
 
 Categories — and the order they appear in below — follow the published catalog at
@@ -98,11 +98,21 @@ here, including the ones still empty, so you can see what is landing next.
 |---|---|
 | [`atlas-open-data-hub`](geodata-management/atlas-open-data-hub/) | **Geo Atlas** — one open-data atlas product serving many catalogs from a single build. |
 
-### Financial Services · 1
+### Financial Services · 11
 
 | Recipe | What it answers |
 |---|---|
-| [`branch-atm-dashboard`](financial-services/branch-atm-dashboard/) | Is the estate healthy, will we beat the SLA clock on this dead ATM, and who runs out of cash when? |
+| [`branch-atm-dashboard`](financial-services/branch-atm-dashboard/) | Is the estate serving customers right now — and how many people does this outage put out of reach? |
+| [`atm-cash-service-routing`](financial-services/atm-cash-service-routing/) | What does a cash run cost per delivered unit — and is an extra stop cheaper than the emergency run it prevents? |
+| [`collateral-portfolio-risk-map`](financial-services/collateral-portfolio-risk-map/) | **The Coverage Board** — how much collateral value sits inside a published hazard zone, and how much sits where no published hazard map speaks at all? |
+| [`asset-level-exposure-scoring`](financial-services/asset-level-exposure-scoring/) | At which published severity level does this asset change hazard band — and for which perils does no published level exist at all? |
+| [`concentration-exposure-analyzer`](financial-services/concentration-exposure-analyzer/) | **The Limit Ledger** — which exposure bucket is closest to its own appetite limit, and how much new business fits before the line is crossed? |
+| [`property-peril-report`](financial-services/property-peril-report/) | What does published hazard mapping say about **this one address** — and how close is it to a different answer? |
+| [`climate-scenario-explorer`](financial-services/climate-scenario-explorer/) | At which horizon do two pathways stop agreeing for this portfolio? |
+| [`climate-risk-regulatory-reporting`](financial-services/climate-risk-regulatory-reporting/) | Which framework line items are evidenced by a real source with a printable vintage four weeks before the report goes out — and which are not? |
+| [`resilience-disclosure-pack`](financial-services/resilience-disclosure-pack/) | **The Tray** — what goes into the board pack, in what order, and does the argument still stand once it is composed? |
+| [`fraud-aml-geo-dashboard`](financial-services/fraud-aml-geo-dashboard/) | **The Rate Queue** — which alert do I work next, and is this cluster a rate against exposure or just a population map? |
+| [`financial-inclusion-coverage`](financial-services/financial-inclusion-coverage/) | How many people fall outside the coverage standard — and how much of that number is the standard's own definition? |
 
 ### Real Estate · 1
 
@@ -122,11 +132,19 @@ here, including the ones still empty, so you can see what is landing next.
 |---|---|
 | [`airports-aviation`](transportation/airports-aviation/) | **The Altimeter** — every ceiling that governs this spot, which one bites first, and by how many feet. |
 
-### Health · 1
+### Health · 9
 
 | Recipe | What it answers |
 |---|---|
 | [`access-to-care`](health/access-to-care/) | **Who's Outside** — how many people fall beyond the standard that actually applies here, and who are they? |
+| [`shortage-area-explorer`](health/shortage-area-explorer/) | For the designations covering this ground: which criterion carried each one, when does it lapse, and what does it unlock? |
+| [`health-equity-overlay`](health/health-equity-overlay/) | **The Residual** — which tracts come out worse than the state's own index of community conditions predicts, and where is that gap larger than the measurement error? |
+| [`facility-capacity-catchment`](health/facility-capacity-catchment/) | For this facility: what is it licensed to do, how much of that is used, which places actually depend on it, and how much of its own catchment goes elsewhere? |
+| [`hospital-network-planning`](health/hospital-network-planning/) | Across this group's estate, where does the next unit of capacity return the most — and how much of that return is taken from our own sites? |
+| [`counted-need-funded-inventory`](health/counted-need-funded-inventory/) | Between the population this Continuum of Care counted and the beds and services it funded, where does the two-sided picture diverge? |
+| [`public-health-preparedness`](health/public-health-preparedness/) | If a surge of this size arrived in this jurisdiction, where does the health system break first — and which populations are behind the break? |
+| [`humanitarian-response-map`](health/humanitarian-response-map/) | Which sector × place cells carry counted people in need and no reporting operational presence — and how many people are in them? |
+| [`mission-impact-map`](health/mission-impact-map/) | Where this organisation worked last year, did the published measures move differently than where it did not? |
 
 ### Environment · 1
 

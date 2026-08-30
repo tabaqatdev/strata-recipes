@@ -35,12 +35,22 @@ map contract; the app is read-only on Strata Serve.
 | **Scaffolded** | 2026-07-22 (`nearby-finder` placeholder) |
 | **Researched & designed** | 2026-07-29 — see `DESIGN-PROPOSAL.md` |
 | **Template** | **`open-design` ("coverage-curve")** — the `nearby-finder` assignment is released back to the Health & Community sector |
-| **Catalog** | `access-catalog-ca.json` — 2,339 CA services, **456 role-tagged** across 11 roles, **26 external feeds (22 curl-verified)**, 9 keyword false-friends excluded |
+| **Catalog** | ~~`access-catalog-ca.json`~~ — **NOT SHIPPED, and not rebuilt.** The per-solution catalog this row used to name does not exist in this working copy; its builder `build_access_catalog.py` is absent too, so the CRAWL half of the old description (2,339 CA services, 456 role-tagged across 11 roles, 9 keyword false-friends excluded) is **not reproduced here**. It is superseded by the shared category data record ([`data_sources_ca.md`](.private/data_sources/data_sources_ca.md) · [`data_sources_national.md`](.private/data_sources/data_sources_national.md)), where the 26 feeds this recipe verified were re-probed 2026-08-24 and joined by 24 more. **Nothing in this recipe depends on that record:** §4 below carries its own literal terminal output, complete in this file, and every field name and count in §§2–3 is reproducible from it alone |
 | **Built & driven** | 2026-07-29 — `app/`, **195 live-data assertions green** (96 regression + 19 loop + 80 render) |
+| **Rebuilt & re-verified** | **2026-08-23** — `app/` rebuilt from this spec on the `building-apps.md` §1 house pattern: **579 assertions green** (249 live + 225 offline + 105 real-browser). Every §4 trap re-reproduced on the wire; **five §3/§4 corrections** recorded in `app/README.md` §6 and in `strata/docs/troubleshooting.md` |
 
 ---
 
 ## 0.1 The working app in this folder
+
+> **⚠ Rebuilt 2026-08-23.** The `app/` described below (the 2026-07-29 tree of `test-access.mjs`,
+> `drive-access.mjs`, `server.py`, `access-catalog-ca.json`, `DESIGN-PROPOSAL.md`,
+> `build_access_catalog.py` and `presentation/`) was **not present in this folder** when `/recipe` was
+> re-run. `app/` was rebuilt from this spec alone, on the `strata/docs/guide/building-apps.md` §1 house
+> pattern — `index.html` · `access.mjs` · `layers.mjs` · `server.mjs` · `test-access.mjs` ·
+> `test-render.mjs` · `drive.mjs` · `README.md`. **Read `app/README.md` first**: it is the record of
+> what was built, and its §6 carries five corrections to §3/§4 of this file. The rest of this section
+> describes the earlier tree and is kept for its findings, which all still reproduce.
 
 `app/` holds a **runnable demo of this design** — no build step, no API keys, everything fetched live
 from the §3 services.
@@ -59,8 +69,8 @@ COUNTY="Sacramento County" node test-render.mjs   # ...and in an urban county
 | File | What it is |
 |---|---|
 | `RECIPE.md` | this file — the buildable spec |
-| `DESIGN-PROPOSAL.md` | the `../DESIGN-REQUEST-PROMPT.md` deliverable: business analysis, three silhouettes, ASCII skeleton, `AppLayout` sketch, 18 connections, `ThemeSpec`, bindings, capability sweep, two §10.3 new-widget blocks |
-| `build_access_catalog.py` → `access-catalog-ca.json` | the catalog builder — parses `../../data_sources/data_sources_ca.md` (2,339 services), role-tags them for access to care, and appends the 26 internet-verified external feeds with their load-bearing gotchas |
+| `DESIGN-PROPOSAL.md` | the design deliverable this recipe was written from: business analysis, three silhouettes, ASCII skeleton, `AppLayout` sketch, 18 connections, `ThemeSpec`, bindings, capability sweep, two §10.3 new-widget blocks. **Absent from this working copy** — nothing in this file depends on it, and §2 carries its own layout, theme, bindings and connections |
+| `build_access_catalog.py` → `access-catalog-ca.json` | the catalog builder — parses `.private/data_sources/data_sources_ca.md` (2,339 services), role-tags them for access to care, and appends the 26 internet-verified external feeds with their load-bearing gotchas |
 | `app/index.html` | **Access to Care — "Who's Outside"**, self-contained: the draggable coverage curve with its statutory and as-granted rules, five live KPIs, the map with on-map basemap/layer controls, the who-is-outside cohort list, the evidence + provenance strip, the cohort dossier, the SB 1300 closure page, the printable hearing packet, deep-linkable state, three drag gutters, **dark by default** with a light print/counter mode, EN |
 | `app/test-access.mjs` | Regression test that **extracts the shipped functions out of `index.html`** and checks them against live data — typed-field coercion, point-in-polygon with holes, the distance-**OR**-time rule, curve monotonicity, band conservation, population apportionment in both the rural and the urban regime, the origin cap — plus every trap in §4 reproduced on the wire |
 | `app/drive-access.mjs` | Headless drive of the **signature loop**: loads a county the way the app does, measures every origin on the road network under both origin policies, sweeps the threshold, flips the exception, and closes the county hospital |
@@ -497,8 +507,15 @@ no wiring at all.**
 
 ## 3. Data sources
 
-All EPSG:4326 (reproject on ingest); `OBJECTID` is the OID throughout. California is the researched
-column; Maryland is included only where a **verified** equivalent exists — and for this vertical it
+All EPSG:4326 (reproject on ingest). ~~`OBJECTID` is the OID throughout.~~
+**⚠ CORRECTED 2026-08-23 — this was wrong, and it is the sentence a builder trusts first.** Not one of
+the seven layers this app binds publishes `objectIdFieldName` at all, and the real OID differs per
+layer: **`ObjectId`** on `Current_Healthcare_Facility_Listing` and the HRSA health-centre sites,
+**`FID`** on `MSSA2024_Tract`, on `PCSA_-_Primary_Care_Shortage_Area` and on the HPSA primary-care
+boundaries, `OBJECTID` on the CDC PLACES and Cal OES tract layers. **PCSA carries a *different* column
+literally named `OBJECTID` beside its `FID` OID** — selecting on the assumed field highlights the wrong
+feature, silently. Derive the OID from the field list by `esriFieldTypeOID`, per layer.
+California is the researched column; Maryland is included only where a **verified** equivalent exists — and for this vertical it
 mostly does not, which is stated rather than filled.
 
 > **The finding the catalog encodes.** The crawled California ArcGIS library (6 servers, 2,339
@@ -514,7 +531,8 @@ mostly does not, which is stated rather than filled.
 | Role | California | Maryland | National / federal | CORS · licence · gotcha |
 |---|---|---|---|---|
 | **Supply — the facility spine** | **HCAI `Current_Healthcare_Facility_Listing`** — **10,961** facilities (**10,946 Open**, **458** General Acute Care Hospitals); `FACILITY_LEVEL_DESC` (**18** service levels), `ER_SERVICE_LEVEL_DESC` (**5**), `TOTAL_NUMBER_BEDS`, `LATITUDE`/`LONGITUDE`, `COUNTY_NAME`, `OSHPD_ID` | — (MD licensed-facility service not verified in this pass) | HRSA Health Sites (128,697 national) | CORS `*`. ⚠ geometry is **Web Mercator 3857** — request `outSR=4326`. ⚠ `maxRecordCount` **1000**, not 2000. ⚠ `COUNTY_NAME` is bare ("Trinity") while HCAI's MSSA layer says "Trinity County" — **normalise or the join silently returns nothing**. ⚠⚠ **facility-open ≠ service-line-open** |
-| **Supply — safety net** | **HRSA `Health_Center_Service_Delivery_and_LookAlike_Sites`** — 18,963 national, **3,020 CA**; `Site_Name`, **`Operating_Hours_per_Week`**, `Health_Center_Type`, site-setting description | — | same service | CORS `*`. **`Operating_Hours_per_Week` is the field nobody uses and everybody needs** — a site open 8 h/week is not the supply a 60 h/week site is. Mobile-van and school-based settings are flagged in the setting description and **must not be scored as fixed origins**. Field names are 40+ character HRSA warehouse labels — bind verbatim |
+| **Supply — safety net** | **HRSA `Health_Center_Service_Delivery_and_LookAlike_Sites`** — 18,963 national, **3,020 CA**
+(*re-read 2026-08-23:* **19,074 national / 3,047 CA** — this register grows; assert its shape, not the constant); `Site_Name`, **`Operating_Hours_per_Week`**, `Health_Center_Type`, site-setting description | — | same service | CORS `*`. **`Operating_Hours_per_Week` is the field nobody uses and everybody needs** — a site open 8 h/week is not the supply a 60 h/week site is. Mobile-van and school-based settings are flagged in the setting description and **must not be scored as fixed origins**. Field names are 40+ character HRSA warehouse labels — bind verbatim |
 | **Supply — enrichment (stale)** | **HCAI `CDPH_healthcare_facility_locations`** — 11,309; `NPI`, `CAPACITY`, `TRAUMA_CTR` (**77**, LEVEL I–IV), `CRITICAL_ACCESS_HOSPITAL` (**34**), `TYPE_OF_CARE`, `FAC_FDR` (**21** types incl. **PRIMARY CARE CLINIC**), **`BIRTHING_FACILITY_FLAG='YES'` (257)** | — | — | CORS `*`. ⚠⚠⚠ **Newest `LICENSE_EXPIRATION_DATE` is 2021-11-15 — this is a ~2021 snapshot.** Use it for NPI / trauma / critical-access enrichment; **never render the birthing flag as current availability** (§4 cmd 2) |
 | **Supply — provider density** | HCAI `Providers` — **11,269** points, `F_provider_MSSA_ID`, `COUNTY` only | — | NPPES NPI registry | HCAI's own working artifact for the PCSA ratio: **no name, no specialty, no NPI, no FTE**. A density surface, not a directory |
 | **Demand — the origin geography** | **HCAI `MSSA2024_Tract`** — **9,106** tracts, `TRACK_POP` (Σ **38,589,882**), `MSSA_ID`, `MSSA_NAME`, `COUNTY`, `DEFINITION` (Urban\|Rural), `AREA_SQMI`, `INTPTLAT`/`INTPTLON` | `mdgeodata` `Demographics/MD_AmericanCommunitySurvey/0` (1,394 tracts) | Census TIGERweb + ACS API | CORS `*`. ⚠ **`AREA_SQMI` is a String** — `orderBy` reports **99.21** sq mi as the largest CA tract when the truth is **982.13** (Glenn County); `where AREA_SQMI > 100` **errors 400**; `CAST(AREA_SQMI AS FLOAT) > 100` = **267**. ⚠⚠⚠ **`INTPTLAT`/`INTPTLON` are TIGER geometric internal points, not population-weighted** — see §4 cmd 13 |
@@ -525,7 +543,10 @@ mostly does not, which is stated rather than filled.
 | **Designation — federal** | **HRSA HPSA Primary Care designation boundaries** — 3,087 national, **180 CA** (`PriStNM='California'`), all Designated; `HpsScore` 1–25, `HpsTypDes`, `HpsPpPdRtG`, `RurStatDes`. Mental-health components **2,363 CA**; dental components **1,131 CA** | same national service | same (Federal AGOL org) | CORS `*`. ⚠ **the three layers do not share a schema**: primary care has **no `StAbbr`/`CntNM`** (filter on `PriStNM` or get "Invalid field") and is 43 fields of *designations*; mental/dental are 64 fields of *components*. **Counting rows across disciplines compares different objects** — compare designated population instead |
 | **Designation — California's own** | **HCAI `PCSA_-_Primary_Care_Shortage_Area`** — **542** MSSAs, **268** with `PCSA='Yes'`; `Provider_R` (population-to-provider ratio), `EST_Physic`, `EST_FNPPA`, `PCT_100FPL`, `Score_Prov`, `Score_Pove`, `Score_Tota`, `Effective` = **2020-01-30** | — | — | CORS `*`. ⚠⚠⚠ **It does not join to `MSSA2024_Tract`.** 542 vs 366 distinct `MSSA_ID`; **exact overlap 6**; after normalising the zero-padding **31 of 542**; `MSSA_NAME` overlap **0**. The 2024 MSSA redefinition renumbered the geography and the shortage layer was not re-cut. **Join spatially, print both vintages** (§4 cmd 12) |
 | **Designation — facility-based** | HCAI `HPSA_PNTPC_SHP` — **4,850** point HPSAs (health centres, correctional, tribal) | — | HRSA | Additive to the polygons, not an alternative: a county can look covered on the polygon layer and still contain facility HPSAs |
-| **Travel — the engines** | **OSRM demo `/table`** (`https://router.project-osrm.org`) — road-network **duration + distance** matrix; **Valhalla** (`https://valhalla1.openstreetmap.de/isochrone`) — keyless contours | same | same | **CORS `*` on OSRM** (verified). ⚠ **100-coordinate cap per `/table` request** — architect as one origin × 99 destinations and batch. ⚠ **community demo instances under fair use** — a statewide sweep belongs on a self-hosted engine. ⚠ **car-only, free-flow, no time of day, unstated OSM vintage** — record engine + date beside every published number |
+| **Travel — the engines** | **OSRM demo `/table`** (`https://router.project-osrm.org`) — road-network **duration + distance** matrix; **Valhalla** (`https://valhalla1.openstreetmap.de/isochrone`) — keyless contours | same | same | **CORS `*` on OSRM** (verified). ~~⚠ **100-coordinate cap per `/table` request**~~ — **⚠ CORRECTED 2026-08-23:** the demo server enforces
+**no coordinate cap**; 100, 150, 200, 256 and 400 all return `code:"Ok"` and **500 returns HTTP 414**.
+The binding constraint is **URL length** (~8 KB), so batch by *bytes*. Architect as one origin × N
+destinations and batch. ⚠ **community demo instances under fair use** — a statewide sweep belongs on a self-hosted engine. ⚠ **car-only, free-flow, no time of day, unstated OSM vintage** — record engine + date beside every published number |
 | **Travel — car-free leg** | Caltrans `CHrailroad/CA_HQ_Transit_Stops` (**48,662**; **`avg_trips_per_peak_hr`**, `hqta_type`, `agency_primary`) + `CA_HQ_Transit_Areas` (20,558) | — | GTFS / Transitland | Caltrans **reflects the request Origin** (browser-safe). ⚠ `stop_id` is **only unique within `agency_primary`**. ⚠ frequency ≠ connectivity: it tells you service exists, not that a route joins this origin to that clinic |
 | **Emergency leg** | Cal OES `AmbulanceServices` — **209** | — | HIFLD EMS stations | ⚠ **no layer 0 — it is `FeatureServer/1`**. USGS-structures lineage: base-of-operations addresses only, **no units, no staffing, no response zones**. Render as context; **refuse to compute a response time from it** |
 | **Frame** | State geoportal `Boundaries/CA_Counties` · CAL FIRE `California_Incorporated_City_Boundaries` (**483**) | `mdgeodata` `Boundaries/MD_CensusStatisticalBoundaries` | Census TIGERweb | **The standard is set per county** — the county polygon is the lookup key that decides which threshold applies. ⚠ unincorporated territory is in no city layer, and unincorporated rural California is exactly where the deficit lives: render "no city" as *"unincorporated — county jurisdiction"* |
@@ -534,7 +555,7 @@ mostly does not, which is stated rather than filled.
 | **Equity profile** | **HCAI `2025_MSSAs_from_HCAI`** — `PERCENT_10` (under 100% FPL), `PERCENT_20` (200% FPL), `PERCENT_HI`, `AVERAGE_EC`, **`TOTAL_POP_`** | — | Census ACS | ⚠⚠⚠ **Do NOT use `MSSA_Tracts_Demographics`, the obviously-named layer: it is destroyed by its own schema.** Its `PERCENT_*` columns are **Integer** while the values are 0–1 proportions, so every one truncates — statewide the poverty column runs min 0, max 1, **mean 0.0076**, i.e. essentially every California tract reports 0% poverty. Its `MSSA_POP` also repeats the MSSA total on every tract. This 2025 sibling carries the same measures as **Doubles** with real values and the true tract population, under shapefile-truncated 10-character names |
 | **The standard itself** | **DHCS** Medi-Cal time-and-distance standards (Attachment B / APL 23-001) · **DMHC** Knox-Keene + 28 CCR §1300.67.2.2 timely access | — | CMS marketplace + Medicare Advantage standards; **state-based marketplaces adopt quantitative time-and-distance standards from 1 Jan 2026** | ⚠ **It is a PDF, and `dhcs.ca.gov` returns HTTP 403 to a server-side fetch (2026-07-29)** — open it in a browser at build time. The defaults shipped here (Medi-Cal **10 mi / 30 min** primary care, **15 mi / 30 min** hospital; Knox-Keene **15 mi / 30 min**) are page-verified from secondary summaries; **the per-county alternatives were not verified in this pass** (§4 cmd 17). ⚠ The standard is written as **distance OR time**, not AND — the `verdict` arithmetic must use `OR` or it will over-report the deficit |
 | **The exception register** | **none published as data** — DHCS AAS approvals exist only inside filings | — | — | ⚠ ~**10,000 AAS approved in Jan 2019 alone, averaging +31.61 miles** (NHeLP). With no machine-readable docket, the "as granted" rule is a **labelled scenario** or a user-supplied filing — **never rendered as a fact**. A `placeholder` widget holds the docket panel until a jurisdiction supplies one |
-| **The catalog itself** | `access-catalog-ca.json` — 2,339 services, **456 role-tagged** (11 roles), **26 external feeds**, 9 false friends excluded | — | — | Built by `build_access_catalog.py`; bound as a `RestDataSource` behind the `add-data` drawer |
+| **The catalog itself** | ~~`access-catalog-ca.json`~~ → **[`health-catalog-ca.json`](.private/data_sources/health-catalog-ca.json)** — category-level, **50 external feeds**, each tagged with the solutions that use it | — | — | ⚠ **Corrected 2026-08-24 (§0).** The per-solution file is **not shipped** and `build_access_catalog.py` is absent; the role-tagged crawl of 2,339 CA services lives in `data_sources_ca.md`. Bind the category catalog as the `RestDataSource` behind the `add-data` drawer |
 
 Attribution: California Department of Health Care Access and Information (HCAI), California Department
 of Public Health, Cal OES, CAL FIRE, Caltrans, California Department of Technology/GIO, US Health
@@ -690,6 +711,91 @@ curl -s -o /dev/null -w "%{http_code}\n" "https://www.dhcs.ca.gov/wp-content/upl
 #     NOT verified in this pass** — they must be transcribed from the PDF in a browser before a
 #     deployment quotes a county-specific number. Until then the app shows the statewide default
 #     with its authority printed beside it, and the wizard's Q4 says so.
+```
+
+### 4.1 Re-verification — 2026-08-23 (literal output)
+
+Every §4 command above was re-run on **2026-08-23** and **every trap still reproduces**, to the figure
+and in cmd 13's case to the decimal. Five things changed or were found to be wrong; they are corrected
+inline in §3 above and recorded in `app/README.md` §6.
+
+```bash
+# ── The traps, unchanged ────────────────────────────────────────────────────────
+facilities 1=1                        -> {"count":10961}
+facilities FACILITY_STATUS_DESC='Open'-> {"count":10946}
+facilities LICENSE_CATEGORY='GACH'    -> {"count":458}
+facilities LATITUDE IS NULL           -> {"count":0}
+facilities extent.spatialReference    -> 102100          (request outSR=4326)
+FACILITY_LEVEL_DESC distinct          -> 18 values
+ER_SERVICE_LEVEL_DESC distinct        -> 5 values
+BIRTHING_FACILITY_FLAG='YES'          -> {"count":257}
+max(LICENSE_EXPIRATION_DATE)          -> 1636934400000 = 2021-11-15     <- still a 2021 fossil
+MSSA2024_Tract 1=1                    -> {"count":9106}
+sum(TRACK_POP)                        -> 38,589,882
+DEFINITION='Rural'                    -> {"count":923}
+AREA_SQMI field type                  -> esriFieldTypeString
+orderBy AREA_SQMI DESC limit 1        -> "99.21242625482625"  (Rancho Calaveras CDP, Calaveras County)
+where AREA_SQMI > 100                 -> {"error":{"code":400,...}}
+where CAST(AREA_SQMI AS FLOAT) > 100  -> {"count":267}   sum(TRACK_POP) -> 836,798
+MSSA2024_Tract distinct MSSA_ID       -> 366   ('001.1','001.11','001.2','001.3')
+PCSA          distinct MSSA_ID        -> 542   ('1.1','1.2','10','100')
+exact overlap                         -> 6
+MSSA_NAME overlap                     -> 0     (262 vs 542 distinct)
+PCSA 1=1 / PCSA='Yes'                 -> 542 / 268
+PCSA Provider_R = 0                   -> {"count":30}      <- NO providers at all, not a perfect ratio
+PCSA Provider_R > 3500                -> {"count":81}      -> 30+81 = 111 fail the gate, as recorded
+HPSA_State_Abbreviation='CA'          -> {"error":...,"details":["'Invalid field: ...' parameter is invalid"]}
+HPSA PriStNM='California'             -> {"count":180}     (3,087 national, all 'Designated', 43 fields)
+HPSA mental StAbbr='CA'               -> {"count":2363}    (65 fields, COMPONENTS — never row-compare)
+HPSA dental StAbbr='CA'               -> {"count":1131}    (65 fields)
+PLACES tracts StateAbbr='CA'          -> {"count":9070}    (vs 9,106 vs 9,107 — three tract universes)
+AmbulanceServices FeatureServer/0     -> {"error":...,"details":["The requested layer (layerId: 0) was not found."]}
+AmbulanceServices FeatureServer/1     -> {"count":209}
+facilities COUNTY_NAME='Trinity'      -> {"count":2}       <- bare
+facilities COUNTY_NAME='Trinity County'-> {"count":0}      <- the tract layer's form matches NOTHING
+tracts COUNTY='Trinity County'        -> {"count":4}       sum(TRACK_POP) -> 12,327
+CA_Counties / CAL FIRE cities         -> 58 / 483
+CORS: HCAI, Federal AGOL, CDC, Cal OES, OSRM, Valhalla -> Access-Control-Allow-Origin: *
+CORS: services.gis.ca.gov             -> reflects the request Origin (browser-safe)
+basemap tiles (5, keyless)            -> 200 image/png x5
+DHCS Attachment B PDF                 -> 403               <- still refuses a machine fetch
+
+# ── cmd 13, re-measured live on OSRM. THE ONE THAT DECIDES WHETHER THE APP IS HONEST.
+Weaverville town centre  (40.7307,-122.9414) -> TRINITY HOSPITAL:   1.7 min /  0.6 mi
+tract 06105000102 int pt (41.0094,-122.8214) -> TRINITY HOSPITAL: 152.5 min / 36.8 mi
+tract 06105000101 int pt (41.0172,-122.6402) -> TRINITY HOSPITAL:  66.6 min / 41.1 mi
+#   identical to 2026-07-29, to the decimal.
+
+# ── WHAT CHANGED ───────────────────────────────────────────────────────────────
+# 1. THE OID. objectIdFieldName is ABSENT on all seven bound layers; the real OID is
+#    ObjectId | FID | OBJECTID depending on the layer, and PCSA carries a DIFFERENT
+#    column literally named OBJECTID beside its FID.       -> §3 corrected
+facilities  esriFieldTypeOID -> ["ObjectId"]   a column named OBJECTID? no
+MSSA2024_Tract               -> ["FID"]        a column named OBJECTID? no
+PCSA                         -> ["FID"]        a column named OBJECTID? YES  <- the trap
+HPSA primary care            -> ["FID"]
+FQHC                         -> ["ObjectId"]
+PLACES tracts / Cal OES      -> ["OBJECTID"]
+
+# 2. THE PAGE SIZE IS PER-CHANNEL.
+facilities returnIdsOnly resultRecordCount=5000  -> 5000 ids, exceededTransferLimit true
+facilities FEATURES      resultRecordCount=5000  -> 1000 features       <- page on THIS one
+
+# 3. OSRM /table HAS NO 100-COORD CAP. The constraint is URL length.
+100 / 150 / 200 / 256 / 400 coords -> code "Ok"
+500 coords                         -> HTTP 414 Request-URI Too Large
+1000 coords                        -> ECONNRESET
+
+# 4. THE HRSA REGISTER HAS GROWN.
+Health_Center...Sites 1=1                    -> {"count":19074}   (was 18,963)
+Health_Center...Sites Site_State_Abbrev='CA' -> {"count":3047}    (was 3,020)
+
+# 5. TWO SCHEMA FACTS §3 DID NOT CARRY.
+PLACES FeatureServer/1 (PlaceBoundaries) names the settlement NAME / NAMELSAD,
+  NOT PlaceName as layer 0 does -> binding layer 0's name returns
+  "'outFields' parameter is invalid"
+Cal OES CA_CensusTracts_2023 joins on ID (11-digit tract GEOID). It has NO FIPS,
+  GEOID or TRACTCE column; COUNTY_NAME is the FULL form ('Trinity County').
 ```
 
 **The arithmetic, from these fields only** (print it in the packet beside every number):
@@ -964,11 +1070,18 @@ academic index beside the regulatory threshold.
 - CDC — [PLACES: local data for better health](https://services3.arcgis.com/ZvidGQkLaDJxRSJ2/arcgis/rest/services/PLACES_LocalData_for_BetterHealth/FeatureServer)
 - Routing — [Project OSRM](https://router.project-osrm.org) · [Valhalla (FOSSGIS/OSM Germany)](https://valhalla1.openstreetmap.de)
 
-**Internal** — `DESIGN-PROPOSAL.md` · `build_access_catalog.py` → `access-catalog-ca.json` ·
-`../APP-TEMPLATE-LIBRARY.md` (assignment: `open-design` "coverage-curve"; `nearby-finder` released) ·
-`../../data_sources/data_sources_ca.md` · `strata/recipes/COMPONENT-MANIFEST.md` (§8 modernization,
+**Internal** — `DESIGN-PROPOSAL.md` · `build_access_catalog.py` → `access-catalog-ca.json` (both absent
+from this working copy; this file does not depend on either) · `.private/data_sources/data_sources_ca.md` ·
+`.private/data_sources/data_sources_national.md` · `strata/recipes/COMPONENT-MANIFEST.md` (§8 modernization,
 §10 freestyle charter) · `strata/docs/guide/app-design.md` ·
 `strata/docs/reference/human-language.md`
+
+**The template allocation, stated here rather than cited.** This application's template is
+**`open-design` ("coverage-curve")** — a bespoke silhouette under the freestyle charter, not a library
+shape. The `nearby-finder` assignment it was scaffolded under in July 2026 is **released**, and
+`nearby-finder` is barred in this sector: its ring-and-what-is-inside-it loop is the nearest shape in the
+library to the coverage device this app owns, so handing it to a sibling would hand that sibling a device
+that reads, at a glance, as this one.
 
 ---
 
