@@ -403,7 +403,7 @@ produces at build time (§5.3), never a number asserted in this recipe:
 │ ranked by utilisation of the     │   as a fill, so the state survives a colour-blind reading and a   │
 │ line that binds — breaches pinned│   greyscale print. Selected bucket keeps a halo.                  │
 │                                  │                                                                   │
-│ ┌──────────────────────────────┐ │   ┌ control cluster (zoom · fit · layers · basemap · legend) ─┐   │
+│ ┌──────────────────────────────┐ │   ┌ map controls: zoom · home | layers · basemap · legend · ⛶ ┐   │
 │ │ 1  LOS ANGELES               │ │   └───────────────────────────────────────────────────────────┘   │
 │ │    ██████████████████ 104.2% │ │                                                                   │
 │ │    BREACH · board appetite   │ │   ┌ BUCKET DETAIL (feature-info, floating over the map) ───────┐   │
@@ -488,7 +488,7 @@ taken and would tell a portfolio manager nothing they did not know before they o
 | **Near-real-time by refresh, not streaming** | freshness is `refreshIntervalSeconds` on the layer. No transaction stream, no live feed, no "real-time" claim. A concentration ledger is an **as-of** artefact and shows its as-of in the header and in every export |
 | **No per-feature write path** | read-only end to end. No editing, no attachment writes, no propose-and-approve, no marking a breach "remediated". Feature edits would need a writable, authenticated ESRI backend; **none is named** |
 | **Team-level views, not per-user row entitlements** | the perimeter and SSO are the access control. There is no "this RM sees only their book" filter and the design must not imply one |
-| **On-prem, behind the perimeter** | **no keyed provider, and no external call the app cannot make from inside a bank's network.** Basemaps are keyless OSM/CARTO. Every public source in §3 has a bulk path recorded in §4 so it can be held inside the perimeter, and **every call to a public host happens at build time, never at runtime** (§4.6 shows why: one of them serves no CORS header at all, and another 403s on a User-Agent) |
+| **On-prem, behind the perimeter** | **no keyed provider, and no external call the app cannot make from inside a bank's network.** Basemaps are keyless catalog entries — the faint-shading pair `vt-gray` ↔ `vt-gray-dark` (VersaTiles GL styles, `commercial-ok`); OpenFreeMap is not offered. Every public source in §3 has a bulk path recorded in §4 so it can be held inside the perimeter, and **every call to a public host happens at build time, never at runtime** (§4.6 shows why: one of them serves no CORS header at all, and another 403s on a User-Agent) |
 | **Templates ship synthetic data** | the exposure book and the limits are generated, seeded and labelled with a persistent notice. Public data is **never** synthesized: a lane with no source renders empty with its citation |
 | **English only** | one language. No language switcher, no second locale, no RTL mirroring, no bilingual aliases or labels anywhere in the interface, the popups, the legend, the exports or the PDF |
 
@@ -695,8 +695,7 @@ is specified in full in §2.10 with a named fallback.
           "children": [
             { "kind": "widget", "widget": { "id": "the-map", "type": "map",
                 "props": { "config": { "$ref": "layers.json" },
-                  "controls": { "navigation": true, "layerList": true, "basemapSwitcher": true,
-                                "legend": true, "scale": true, "cluster": true, "position": "top-right" } } } },
+                  "mapControls": { "scale": true } } } },
             { "kind": "panel", "dock": "float", "title": "Bucket detail", "width": 360,
               "minWidth": 280, "maxWidth": 520, "children": [
               { "kind": "widget", "widget": { "id": "detail", "type": "feature-info",
@@ -729,8 +728,15 @@ is specified in full in §2.10 with a named fallback.
   and amount — because the unmatched share by *amount* is 2.6× the share by *count* (§4.5).
 - `resizable` is left at its default (`true`) on both the ledger panel and the detail panel. **Nothing in
   this app is `resizable:false`** — no size here is load-bearing.
-- The map's `controls.legend` is the interactive legend; **`legend.props.layers` is deliberately not
-  authored**, so the legend reads the store's layers live.
+- The map carries the **standard map controls** (`@strata/map-controls`): a fixed cluster top-right —
+  zoom in · zoom out · home | layers · basemap · legend · full screen — that is never reordered or
+  trimmed. `mapControls` adds no tool; the Layers / Basemap drawer is **resizable by default** (edge grip,
+  pointer and arrow keys, 260–520 px) and is never `resizable:false`. The cluster's Legend button (`G`)
+  toggles the interactive legend; **`legend.props.layers` is deliberately not authored**, so the legend
+  reads the store's layers live.
+- **`Esc` closes one layer of UI at a time, in the standard order:** an open popup first (the bucket
+  popup — closing it releases the bucket, as its ✕ does), then an open panel / drawer, then the app's own
+  steps (isolate → hidden band → selection → scope).
 - **`status-bar` takes a live maplibre `Map` as a required prop, and JSON cannot carry one.** The app
   supplies it — through `StrataApp.context`, or by reaching the map through the `MapRegistry`. The
   `coordinates` widget is the registry-based alternative if the instance is not otherwise reachable.
@@ -787,10 +793,10 @@ because a reader who flips to dark must not lose a band.
     "light":     "#F5F7F9",   "dark":      "#10151B"
   },
   "fonts": { "scale": "default", "family": "Inter, system-ui, sans-serif" },
-  /* Keyless, OSM-derived, and PINNED as a raster pair: this app is print-bound and a raster
-     tile screenshots and prints as exactly what was on screen, with no GL style document to
-     fetch and fail on a locked-down desk inside a bank's network. */
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark" },
+  /* Keyless, OSM-derived: the catalog's FAINT-SHADING pair. The buckets are alpha-40/255 fills,
+     and on a busy OpenStreetMap ground the green "under" and amber "watch" bands dissolve into
+     parks and desert; a quiet gray ground keeps every band legible in both modes. */
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" },
   "variables": {
     "--strata-radius-md": "6px",
     "--strata-elevation-2": "0 6px 18px rgba(16,21,27,.14)",
@@ -979,10 +985,10 @@ Every major capability of the platform: where this design uses it, or the reason
 
 | Capability | Used here? |
 |---|---|
-| `map` | ✅ the hero, with the house control cluster (zoom · fit · layers · basemap · legend) top-right. Bus **sink** by default; made a source for `featureSelect` by the §2.9 G3 bridge |
+| `map` | ✅ the hero, with the standard map controls (zoom in · zoom out · home | layers · basemap · legend · full screen) top-right, no tools, resizable Layers / Basemap drawer. Bus **sink** by default; made a source for `featureSelect` by the §2.9 G3 bridge |
 | `legend` (interactive) | ✅ filters the buckets layer by utilisation band — click hides, shift-click isolates, `Esc` clears, rows keep `n of 58`. `props.layers` deliberately not authored |
 | `layer-panel` | ✅ via the map's own layer drawer; no second docked copy — the rail is the ledger, not a layer list |
-| `basemap` | ✅ via the map's basemap drawer, keyless OSM/CARTO only |
+| `basemap` | ✅ via the map's basemap drawer — the keyless catalog, following the theme on `vt-gray` ↔ `vt-gray-dark` |
 | `measure` | ❌ **deliberately not.** There is no distance question in this app. Concentration is measured over a published boundary set, and a measuring tool would invite a proximity reading the boundary forbids |
 | `draw` / `sketchComplete` → `selectByGeometry` | ❌ **deliberately not.** A sketched footprint scopes an *investigation*, which is the fraud/AML sibling's gesture. Here the population is defined by a **line somebody wrote**, not by a shape the reader draws |
 | `status-bar` | ✅ bottom-right coordinate · zoom · scale · CRS |
@@ -1021,7 +1027,7 @@ Every major capability of the platform: where this design uses it, or the reason
 | Layout: `views` (tabs/slides, `mapState`) | ❌ tabs would hide half the argument; the rank and the map are read together |
 | Layout: `grid` / `accordion` | ❌ not needed at this widget count |
 | `responsive` overrides | ✅ the splitter collapses to a column and the ledger docks `top` |
-| Panel resize | ✅ ledger 380 px opening, 300–560 clamp, detail card 360/280–520, pointer **and** arrow keys. No `resizable:false` anywhere |
+| Panel resize | ✅ ledger 380 px opening, 300–560 clamp, detail card 360/280–520, the map's Layers / Basemap drawer 260–520 (its edge grip), pointer **and** arrow keys. No `resizable:false` anywhere |
 | App-shell `header` / `footer` / `splash` | ✅ header + splash. No footer — the notice bar already carries what a footer would, and it carries it *above* the fold |
 | Animation (`animate`, `stagger`, `autoPlay`) | ⚠ one `fade` on the ledger, 160 ms, so a re-rank reads as a change rather than a flicker. **No `autoPlay`** — a self-advancing governance figure is indefensible |
 | DataSource linking (`layerId` / `sourceId`) | ⚠ authored, and **it does not feed rows** (§2.9 G5). The app owns the rows and passes them; the shared binding still links selection |
@@ -1259,6 +1265,11 @@ counties: GEOID sets equal across 2022 / 2023 / 2025 : True   58 58 58
 > `AREALAND` is a **Double** through ACS2023 and a **String** by ACS2025 — so a numeric `WHERE`, a `SUM()`
 > or a client-side comparison that worked against one vintage fails or silently string-compares against
 > the other. Cast on read; never assume a numeric-looking column is numeric.
+>
+> **Re-read 2026-10-13:** `ACS2023/82` and `ACS2025/8` now type `AREALAND`/`AREAWATER` as
+> **`esriFieldTypeBigInteger`** (`ACS2022/6` still says Double). Same field, a third type, so the type is a property of
+> the read, not of the vintage. The ACS2023 county layer also now serves the ACS2025 area values (57 of 58 counties
+> differ from this app's 2026-08-17 read). GEOIDs are unchanged, and the app draws no area figure.
 
 ### 4.4 CORS and the delivery route
 
@@ -1596,7 +1607,7 @@ reproduce exactly:
    duplicate the geometry per row** — 58 polygons joined in memory by `GEOID` is the whole reason this
    app is small. Assert the realised book total within 1 % of $4.634 bn before committing.
 
-**5.4 — The map spec.** `layers.json`, genuine ESRI Web Map JSON, EPSG:4326, keyless OSM/CARTO basemap:
+**5.4 — The map spec.** `layers.json`, genuine ESRI Web Map JSON, EPSG:4326, keyless `vt-gray` basemap (a `VectorTileLayer` + the catalog `styleUrl`):
 one operational layer, `buckets`, `layerType: "GeoJSON"`, `source.kind: "geojson"`, pointed at
 `ca_counties.geojson`, with the reading's fields written onto the features by the app.
 
@@ -1692,11 +1703,12 @@ verified against the things it specifically claims.
 - [ ] A second click on either side **releases**: halo dropped, popup closed, card unhighlighted, nothing
       left selected on the map with nothing selected in the rail.
 - [ ] Keyboard: `↑`/`↓` move the ledger highlight, `Enter` adopts and releases, `Home` jumps to rank 1,
-      `L`/`B`/`G`/`F` drive the map chrome, `Esc` unwinds one thing at a time.
+      `L`/`B`/`G`/`F` drive the map chrome, `Esc` unwinds one thing at a time — a popup first, then an
+      open panel / drawer, then the app's own steps.
 - [ ] The legend filters rather than fades, isolates on shift-click, clears on `Esc`, and keeps `n of 58`.
 - [ ] The deep link round-trips **both** the denominator (`?den=`) and the compound scope (`?where=`).
 - [ ] The ledger resizes from the pointer **and** the arrow keys and is still readable at its 300 px
-      floor; the detail card likewise at 280 px.
+      floor; the detail card likewise at 280 px; the map's Layers / Basemap drawer from its grip, 260–520 px.
 - [ ] At phone width the splitter collapses to a column, the ledger docks `top`, and no card is dropped.
 
 **Presentation**
@@ -1706,7 +1718,7 @@ verified against the things it specifically claims.
       the popup; confirmed on a greyscale screenshot.
 - [ ] The app **opens on a view where its own argument is visible** — rank 1, its utilisation, its band
       and its headroom-in-loans all in the first screen, confirmed by screenshot, not by reasoning.
-- [ ] First paint is in the authored mode (`light`) with the authored basemap (`carto-positron`),
+- [ ] First paint is in the authored mode (`light`) with the authored basemap (`vt-gray`),
       confirmed with the browser emulating a **dark-mode** desk.
 - [ ] A light↔dark toggle changes the basemap tiles and the operational layer is **still drawn** after it
       (a non-zero `queryRenderedFeatures` count on `buckets`) — a theme swap calls `setStyle()`, which

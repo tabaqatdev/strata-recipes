@@ -901,8 +901,13 @@ sizing goes on a wrapping container or into the widget's own `props.style`.
                 { "kind": "widget", "widget": { "id": "hero", "type": "map",
                     "props": {
                       "config": { "$ref": "layers.json" },
-                      "controls": { "navigation": true, "layerList": true, "basemapSwitcher": true,
-                                    "legend": true, "scale": true, "position": "top-right" }
+                      /* the standard cluster (zoom · home | layers · basemap · legend · full screen,
+                         fixed top-right) is always on; Layers / Basemap open a resizable drawer.
+                         No tools. The seven panes below are its secondary maps. */
+                      "mapControls": {
+                        "scale": true,
+                        "basemap": { "theme": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" } }
+                      }
                     } } }
               ] },
 
@@ -923,9 +928,9 @@ sizing goes on a wrapping container or into the widget's own `props.style`.
                   { "kind": "widget", "widget": { "id": "h-flood", "type": "text",
                       "props": { "as": "h3", "content": "1 - Special flood hazard area" } } },
                   { "kind": "widget", "widget": { "id": "pane-flood", "type": "map",
+                      /* an inset: a SECONDARY map of the hero's controls — no cluster of its own; it
+                         takes the hero's basemap (and its theme swap) and keeps its own layers */
                       "props": { "config": { "$ref": "layers.json" },
-                                 "controls": { "navigation": false, "layerList": false,
-                                               "basemapSwitcher": false, "legend": true, "scale": false },
                                  "style": { "height": "180px" } } } },
                   { "kind": "widget", "widget": { "id": "btn-flood", "type": "button",
                       "props": { "label": "Show on the locator", "variant": "ghost", "value": "flood" } } }
@@ -936,7 +941,6 @@ sizing goes on a wrapping container or into the widget's own `props.style`.
                       "props": { "as": "h3", "content": "2 - Area of potential flooding (dam failure)" } } },
                   { "kind": "widget", "widget": { "id": "pane-dam", "type": "map",
                       "props": { "config": { "$ref": "layers.json" },
-                                 "controls": { "navigation": false, "legend": true },
                                  "style": { "height": "180px" } } } },
                   { "kind": "widget", "widget": { "id": "btn-dam", "type": "button",
                       "props": { "label": "Show on the locator", "variant": "ghost", "value": "dam" } } }
@@ -947,7 +951,6 @@ sizing goes on a wrapping container or into the widget's own `props.style`.
                       "props": { "as": "h3", "content": "3a - Fire hazard severity zone (SRA)" } } },
                   { "kind": "widget", "widget": { "id": "pane-fire-sra", "type": "map",
                       "props": { "config": { "$ref": "layers.json" },
-                                 "controls": { "navigation": false, "legend": true },
                                  "style": { "height": "180px" } } } },
                   { "kind": "widget", "widget": { "id": "btn-fire-sra", "type": "button",
                       "props": { "label": "Show on the locator", "variant": "ghost", "value": "fire-sra" } } }
@@ -958,7 +961,6 @@ sizing goes on a wrapping container or into the widget's own `props.style`.
                       "props": { "as": "h3", "content": "3b - Fire hazard severity zone (LRA)" } } },
                   { "kind": "widget", "widget": { "id": "pane-fire-lra", "type": "map",
                       "props": { "config": { "$ref": "layers.json" },
-                                 "controls": { "navigation": false, "legend": true },
                                  "style": { "height": "180px" } } } },
                   { "kind": "widget", "widget": { "id": "btn-fire-lra", "type": "button",
                       "props": { "label": "Show on the locator", "variant": "ghost", "value": "fire-lra" } } }
@@ -969,7 +971,6 @@ sizing goes on a wrapping container or into the widget's own `props.style`.
                       "props": { "as": "h3", "content": "4 - Wildland area (responsibility area)" } } },
                   { "kind": "widget", "widget": { "id": "pane-wildland", "type": "map",
                       "props": { "config": { "$ref": "layers.json" },
-                                 "controls": { "navigation": false, "legend": true },
                                  "style": { "height": "180px" } } } },
                   { "kind": "widget", "widget": { "id": "btn-wildland", "type": "button",
                       "props": { "label": "Show on the locator", "variant": "ghost", "value": "wildland" } } }
@@ -980,7 +981,6 @@ sizing goes on a wrapping container or into the widget's own `props.style`.
                       "props": { "as": "h3", "content": "5 - Earthquake fault zone" } } },
                   { "kind": "widget", "widget": { "id": "pane-fault", "type": "map",
                       "props": { "config": { "$ref": "layers.json" },
-                                 "controls": { "navigation": false, "legend": true },
                                  "style": { "height": "180px" } } } },
                   { "kind": "widget", "widget": { "id": "btn-fault", "type": "button",
                       "props": { "label": "Show on the locator", "variant": "ghost", "value": "fault" } } }
@@ -991,7 +991,6 @@ sizing goes on a wrapping container or into the widget's own `props.style`.
                       "props": { "as": "h3", "content": "6a - Seismic hazard zone (liquefaction)" } } },
                   { "kind": "widget", "widget": { "id": "pane-liq", "type": "map",
                       "props": { "config": { "$ref": "layers.json" },
-                                 "controls": { "navigation": false, "legend": true },
                                  "style": { "height": "180px" } } } },
                   { "kind": "widget", "widget": { "id": "btn-liq", "type": "button",
                       "props": { "label": "Show on the locator", "variant": "ghost", "value": "liq" } } }
@@ -1076,7 +1075,7 @@ punished; **both modes are measured**, because a reader who flips must not lose 
     "light":     "#F5F7F9",   "dark":      "#10151B"
   },
   "fonts": { "scale": "default", "family": "Inter, system-ui, sans-serif" },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark" },
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" },
   "variables": {
     "--strata-radius-md": "8px",
     "--strata-elevation-2": "0 6px 18px rgba(16,21,27,.12)",
@@ -1159,9 +1158,13 @@ the swap fires on a *change* of mode, never on first paint — so `theme.mode: "
 `theme-switch`'s `initial: "light"` agree at load and the first toggle is a real change rather than a
 correction. An explicit pick in the basemap drawer outranks the theme until the map spec is reloaded. And
 the swap is transient: it never enters the undo history, the saved spec or the export. The pair is pinned
-by id — `light → carto-positron`, `dark → carto-dark` — both keyless, OSM-derived raster tiles. Raster is
-pinned deliberately: this app's output is a printed page, and a raster tile prints and screenshots as
-exactly what was on screen, with no GL style document to fetch and fail on a locked-down desk.
+by catalog id — `light → vt-gray`, `dark → vt-gray-dark` (OSM Gray / OSM Gray Dark, VersaTiles) — the
+catalog's **faint-shading pair**: keyless, `commercial-ok`, paired with each other. The hazard fills carry
+alpha 40/255, and on the OpenStreetMap default the orange trunk roads, green parks and blue points of
+interest share hues with the data palette; on the gray ground the data is the only colour. Both are GL
+styles, handed to MapLibre as their style URL; the printed Sheet PDF carries no map, so a GL basemap
+cannot fail it. The authored `layers.json` basemap is `vt-gray` as an ESRI `VectorTileLayer` +
+`styleUrl`.
 
 ### 2.9 Capability sweep
 
@@ -1172,7 +1175,7 @@ Every major capability of the platform: where this design uses it, or the reason
 | `map` | ✅ **eight instances** — one hero locator plus seven inset panes. All are bus **sinks**; none emits (§2.10, G3) |
 | `legend` (interactive) | ✅ one per pane, scoped to that pane's own classes. `interactive` left at its default so a reader can isolate a class; there is **no shared legend across perils**, because the perils are not commensurable |
 | `layer-panel` | ✅ via the hero's own layer drawer only. No second docked copy — the left panel is the document, not a layer list |
-| `basemap` | ✅ via the hero's basemap drawer, keyless OSM/CARTO only. The inset panes take no basemap control — eight basemap pickers would be eight ways to make the panes disagree |
+| `basemap` | ✅ via the hero's basemap drawer (the keyless catalog; Follow the theme on `vt-gray` / `vt-gray-dark`). The inset panes take no basemap control — eight basemap pickers would be eight ways to make the panes disagree — they are **secondary maps** of the hero's controls, so a pick or a theme swap restyles all eight maps at once and each pane puts its own row back |
 | `measure` | ❌ **deliberately not.** The app already prints the one distance that matters, computed correctly and labelled; a free-hand ruler on the same screen invites a second, wrong number beside it |
 | `draw` / `sketchComplete` → `selectByGeometry` | ❌ **deliberately not.** A sketched footprint is the triage product's gesture, and this app's unit is a published parcel, not a drawn one. `sketchComplete` also has no shipped emitter (G2) |
 | `status-bar` | ✅ under the hero — coordinate · zoom · scale · CRS, so a reader can read off the pin's position |
@@ -1213,7 +1216,8 @@ Every major capability of the platform: where this design uses it, or the reason
 | Layout: `views` (tabs / slides / `mapState`) | ❌ **barred by boundary 9.** Tabs would hide statutory rows, and a hidden row reads as a row answered *no* |
 | Layout: `accordion` / `flow-row` | ❌ same reason for `accordion`; `flow-row` is unnecessary at this widget count |
 | `responsive` overrides | ✅ the body row collapses to a column, the panel docks `top`, the grid drops to 2 columns |
-| Panel resize | ✅ the sheet panel opens at 420 px, clamps 320–640, drags by pointer and by arrow key. **No `resizable: false` anywhere** |
+| Panel resize | ✅ the sheet panel opens at 420 px, clamps 320–640, drags by pointer and by arrow key. The hero's Layers / Basemap drawer has the standard edge grip — 260–520 px, drag or arrow keys (Shift = bigger step, Home / End = min / max); the dragged width is session state, never saved. **No `resizable: false` anywhere** |
+| Map controls & Esc | ✅ the standard cluster on the hero only (no tools; the legend toggle is `G`, as standard). **Esc closes one layer at a time: a popup window first** (`@strata/map-controls` 1.0.3: one per press — the "How the margin is measured" window, then the adopted row's popup), **then the open drawer, then the app's own steps** (the legend filter, then the selection) |
 | App-shell `header` / `footer` / `splash` | ✅ header. ❌ footer — the notice bar already carries what a footer would, and it must sit *in* the reading rather than under it. ❌ splash — a public register should answer on the first frame |
 | Animation (`animate`, `stagger`, `autoPlay`) | ⚠ one 160 ms fade on the pane grid when a new address resolves, so the reader sees that all eight changed together. **No `autoPlay`** — a self-advancing disclosure is indefensible |
 | DataSource linking (`layerId` / `sourceId`) | ✅ all eight maps share one `store`, which is why one `filter` connection isolates the parcel on all of them |

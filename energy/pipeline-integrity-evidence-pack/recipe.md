@@ -1,369 +1,304 @@
-# Recipe — Pipeline Integrity Evidence Pack: **"The Alignment Strip"** (Energy & Utilities)
+# Recipe — Pipeline Integrity Evidence Pack (Energy)
 
-> **RESEARCHED 2026-08-06.** First write-up of this solution folder, and the first researched recipe in the
-> **Energy** sector. §1 is page-verified; §3/§4 are curl-verified live against
-> `services.arcgis.com/BLN4oKB0N1YSgvY8` (Cal OES hosted), `services.gis.ca.gov` (State Geoportal) and
-> `gis.conservation.ca.gov` (Dept. of Conservation). Every count, field list, distribution, measured
-> mileage and trap lives in **`pipeline-catalog-ca.json`** beside this file and in
-> `../../data_sources/data_sources_ca.md` § *Energy — CA hazardous liquid pipelines and the seismic
-> evidence gap*. The design argument — three candidate silhouettes, the rejected rivals, the capability
-> sweep, the §10.3 widget block — is **`DESIGN-PROPOSAL.md`** beside this file. This file is
-> self-sufficient for building.
+> **State: Studied (v2).** §1 rewritten 2026-11-01 (study, part EN.17) after the v1 build was archived; §2–§8 are
+> rewritten at EN.18. **Everything below the "NOT A SPEC" banner is the v1 recipe, kept only until EN.18 replaces
+> it — do not build from it.** Template: **`open-design` — "alignment-strip"** (design kept, re-implemented on the
+> house pattern). Market: **US-California, intrastate and interstate hazardous-liquid pipelines** (49 CFR Part 195).
+> A gas centerline is not public in California, so Part 192 is named for contrast only (§1.8). English only.
+> Builds with the public template plus `.private/data_sources/data_sources_ca.md` and `data_sources_national.md`.
 
-Milepost by milepost: what can be **proved** about this pipeline today, what no authority has ever
-looked at, and which record only the operator holds.
-
----
-
-## 0.1 The working app in this folder — **built and driven**
-
-```
-cd app && node server.mjs      # → http://localhost:8032/  (steps to the next free port if taken)
-node test-strip.mjs            # 357 assertions — arithmetic, live data, traps, chrome, theme
-node test-render.mjs           # 151 assertions — boots the shipped script and drives the loop
-```
-
-**508 assertions, all green 2026-08-06**, and **driven in a real browser** (Chrome via CDP) — which
-found four defects that 297 passing assertions had not (§0.1 items 8–11), and a fifth on the operator-file
-path (item 12). Self-contained, MapLibre from a CDN, no build step. See
-`app/README.md` for running, method and debugging. `strip.mjs` and `layers.mjs` are imported
-**unchanged** by both the browser and the suites, so no number can reach the screen that the suite has
-not asserted. Assertions run against **live services** by design: if the register or the hazard layers
-change, the suite goes red and the constants are known stale rather than quietly wrong.
-
-**Nothing is synthesized** — no sample ILI, no mock CP survey, no fabricated HCA table. Nine of the
-fourteen lanes render empty with their citation, because fabricating them in an app whose whole argument
-is provenance would be self-defeating.
-
-**Driving it produced eleven corrections the written design had wrong** — seven from building and
-asserting it, and four more that appeared only once it was rendered in a browser (8–11 below).
-
-1. **⚠ The headline figure for the demo line was wrong, and the research script hid it.** §3.3 said line
-   0274 had *"eight unevaluated bands covering roughly 53 of its 91 miles"*. The truth is **91.05 of
-   91.05 — 100 %**. The original figure came from a quick probe whose `try/except: continue` silently
-   swallowed **5 of 13** polygons that failed `shapely` validity. The app, implemented independently,
-   disagreed; an authoritative re-clip with `make_valid` confirmed the app. Corrected everywhere.
-   *The lesson is not "use make_valid" — it is that a bare except in a measurement script is a data
-   corruption that reports success.*
-2. **⚠ `MAPNAME_1` does not name the quadrangle.** The design (and the catalogue amendment, and the
-   design proposal) claimed the unevaluated band names the USGS 7.5′ quad a study must cover. The field
-   is **whitespace-only on all 2,806 rows** — as are `LONGITUDE1` and `LATITUDE_S`. Verified:
-   `where=MAPNAME_1 IS NOT NULL AND MAPNAME_1 <> ''` returns **0**. An unevaluated reach is *locatable*
-   but not *nameable*; the dossier now exports its station range and extent instead, and says why. The
-   evidence gap is one layer deeper than the research claimed (trap **P10**).
-3. **⚠ Vertex-snapped band edges manufactured the one state that must never be manufactured.** The first
-   implementation snapped every band edge to the nearest centerline vertex. Two abutting unevaluated
-   quadrangles therefore each lost their shared edge, and the strip drew a hairline
-   **"evaluated, and not zoned"** sliver between them — painting *an authority looked and found nothing*
-   onto ground nobody has looked at. Measured: 88.98 mi unevaluated instead of 91.05. Band edges are now
-   refined by **bisection** to about a metre, and the app reproduces an independent geodesic clip to
-   0.01 mi on all three polygon lanes.
-4. **"Resolved" and "evidenced" were being conflated.** Five lanes resolve — the register carries a
-   commodity, a diameter and a length — but diameter and stationing are `unverifiable`, so only **three**
-   are evidenced. The KPI was right at 3 of 14 *at that point*; a test asserting "3 resolved" was wrong.
-   (Correction 9 later made this count **per line** — 5 on 0274, 4 on 1341 — with 3 as the structural
-   ceiling.) `EVIDENCED_COUNT`
-   is now **derived** from the lane states rather than hardcoded, so adding a lane cannot silently move
-   the number on the splash screen.
-5. **The keyless-basemap guard repeated the sibling recipe's exact mistake.** A grep for `proxy` over
-   `server.mjs` matched the file's own explanatory prose. Narrowing the regex would have weakened the
-   guard; instead it now asserts the **behaviour** — the server calls no `fetch(`, no `http.request`, no
-   `createConnection`, and imports only `fs`/`http`/`path`/`url`.
-6. **The render harness's own stub was wrong twice, and each time an assertion caught it rather than
-   inspection.** An id-only scan of the markup broke on `$("#packtable tbody")` — the app uses ordinary
-   descendant selectors, and the harness must support them rather than the app be rewritten to suit its
-   test. Then a flat tag-only parse returned `""` from `.textContent`, so a passing app read as a
-   failure. Both replaced with one stack-based parser used for the body *and* every dynamic `innerHTML`.
-7. **`node server.mjs` died in a stack trace when the port was busy** — which it was, on the first run.
-   A crash dump on the first command of a demo is a bad first experience; it now steps to the next free
-   port, bounded, and says so.
-
-8. **⚠ `evidenced` was painted in the danger role, so the app's best case looked like its worst.**
-   §2.2 assigned `danger` to *evidenced*. On screen that meant lane 1 — **commodity**, a plain factual
-   value — drew a full-width blood-red bar, and a line with a *complete* record would have rendered as
-   the most alarming thing in the app. "An authority answered" and "an authority answered, and the
-   answer is a hazard" are different facts and must not share ink. `evidenced` is now the **primary**
-   role; mapped fault and liquefaction zones take a new **`evidenced-hazard`** state (danger, with a
-   *dense* fill so the split survives greyscale print and colour-vision deficiency). Red is now
-   rationed to the two findings that genuinely are hazards. *No assertion could have caught this — the
-   ink was internally consistent and semantically inverted.*
-9. **⚠ The lane state was the network's verdict, stamped onto every individual line.** Diameter and
-   stationing carried a permanent `unverifiable` state taken from the network findings (28.3 % of
-   mileage unparseable, 33.1 % discontinuous). But line **1341 files a plain 30**, and line **0274
-   measures to within 0.18 %** of its reported length — flagging either as unverifiable is a false
-   statement about a specific asset, which is precisely the failure this recipe exists to prevent.
-   `perLineStates()` now decides per line and prints the reason on the row
-   (*"5 parts — no single milepost axis exists"*), and the KPI is a **live per-line count** — 5 of 14 on
-   0274, 4 on 1341 — shown beside the structural ceiling of 3.
-10. **Ruler labels collided at every part boundary.** On the 5-part line the end-of-part number, the
-    gap marker and the next part's `MP 0` overprinted into an unreadable `46.10 108mi 0`. Interior
-    ticks now keep a 26 px cordon at each end, every part labels its own `MP 0`, and the gap label is
-    rotated vertically into its own hatched column.
-11. **The network map opened on the whole western United States.** It is constructed inside a `hidden`
-    page, so its container had zero size and the boot-time `fitBounds` was computed against nothing;
-    revealing the page resized it but never re-fitted. It is now fitted on first reveal.
-
-**The lesson worth keeping** — the sibling recipe's lesson arriving from the other direction: a suite
-that greps markup and asserts numbers **cannot see what a screen means**. All four of these were
-semantic or spatial — invisible to 297 passing assertions, obvious in one screenshot. The static and
-render harnesses catch *wiring and arithmetic*; only rendering catches *meaning*. Guards for all four
-now exist (`test-strip.mjs` §6/§6b, `test-render.mjs` §3b/§8/§9) and the suite grew to **337**.
-
-12. **The interaction surface was thinner than the design specified, and one of its gaps was a bug.**
-    Three things §2 calls for were missing or dead: the **ruler brush** (`rangeSelect`, connections
-    #9/#10/#11), the **deep link** (`setUrlParam`, #5/#11), and the four **operator CSV** drop zones,
-    which were declared placeholders. All three now work, together with axis zoom, `←`/`→` feature
-    walking, and the map driving the strip cursor back (the guideline requires master-detail to be
-    *"bidirectional or not at all"*, and only one direction was wired). Building the CSV path exposed a
-    real defect: **`PLINEID` is a zero-padded `String(4)`**, and a reader that coerces `"0274"` to the
-    number `274` makes every row of an operator's file miss its line — silently, reporting a cheerful
-    *"0 matched"*. `isNumericCell()` now refuses to coerce anything carrying a leading zero.
-    *Identifiers are strings; only magnitudes are numbers.* Guards: `test-strip.mjs` §15b,
-    `test-render.mjs` §§11–13. The suite grew to **422**.
-
-13. **The map had no controls a business reader could use, and the theme was decided on taste.**
-    There was no way to turn a layer off at all — on a line that is 100 % unevaluated, an amber wash
-    you cannot lift. There is now **one inline-SVG control cluster** (zoom · zoom-out · zoom-to-line ·
-    layers · basemap · legend) with MapLibre's own zoom box removed, a **layers drawer** naming all
-    seven layers in plain English with their authority and a live feature count, and a **basemap
-    drawer** naming the five keyless options by purpose. Two defects fell out of building it: hazard
-    alpha tuned for pale CARTO Positron is **invisible on OpenTopoMap** — the basemap a user picks
-    *precisely* to see geohazard context — so `hazardOpacity()` now follows the basemap; and the lane
-    label column truncated *"Wall thickness · grade · seam"* to *"Wall thickness · ..."* for the
-    compliance lead this pack is written for.
-    **And the theme question got a measurement instead of an opinion** (§15c). It first said *dark*:
-    the never-evaluated amber measured **3.77:1** on light against **7.12:1** on dark. But every other
-    light state sat 5.57–8.34:1 — **the amber was the outlier, not the theme**, and it is the one
-    state drawn as a hatch, which shows half ground and halves apparent contrast. `#b06f00` →
-    `#8a5700` puts it at **5.60:1**. Both modes now clear 4.5:1 on every informational state, so
-    contrast decides nothing and **light stands on fitness for purpose**: the pack prints, the artifact
-    is a white-paper alignment sheet, and dark would borrow an operations-room urgency that a
-    2018 centerline and multi-year hazard cycles cannot support. Suite: **468**.
-
-**What is not built:** the `<StrataApp>` path. §2.1 specifies a full `AppLayout` (registry widgets, 19
-`connections`, `sourceId`/`fromWidget` linking, one §10.3 app-local widget with a named fallback) and
-serializes it — but rendering it needs `strata/packages/*` installed and built, and `strata/node_modules`
-is absent from this checkout. The app here is the standalone implementation of that same design, exactly
-as the sibling recipes ship theirs. The `AppLayout` is authored and unrendered; the two must be
-reconciled before this recipe is called done.
-
----
-
-## 0. Provenance
-
-| | |
-|---|---|
-| **Source** | `https://tabaqat.net/solutions` — **Energy & Utilities** section |
-| **Name on site** | Pipeline Integrity Evidence Pack |
-| **Folder** | `energy_pipeline-integrity-evidence-pack` |
-| **Researched & designed** | 2026-08-06 |
-| **Template** | **`open-design` — "alignment-strip"**. No template was assigned to the Energy sector before this recipe; nothing is released back |
-| **Demo region** | California, statewide — extent `-124.41, 32.53 → -114.13, 41.99`. Default line **PLINEID 0274** (Kinder Morgan, refined product, 91.05 mi, single-part) |
-| **Regulatory frame** | 49 CFR **Part 195** (hazardous liquid) + **Gov. Code §51013.1 / AB 864**. **Not** Part 192 — see §1.8 |
-| **Backend** | read-only. Strata Serve **or** ArcGIS. The only write-shaped path is a client CSV upload into a `FileDataSource`, which writes nothing to any service |
-
----
-
-## 1. Study — how the market frames this
+## 1. Study
 
 ### 1.1 The question the buyer asks
 
-> *"The State Fire Marshal's inspector is in the conference room next Tuesday with the Part 195 protocol.
-> He is going to pick a line, pick a milepost, and ask me to show him the record. I know my ILI data. What
-> I do not know is which lines of the pack are empty before he finds them empty — and for the ones that
-> are empty because nobody in California has ever mapped that ground, I need to be able to say so and
-> prove it."*
+*"Milepost by milepost along this line: what about it can be proved from the public record today, what has no
+authority ever evaluated, and which records only we, the operator, hold?"*
 
-The product is not a risk score. It is **a defensible record of what is known, by whom, and when** —
-assembled per line, per milepost.
+**The decision it drives:** which evidence gaps the integrity team closes — by commissioning a study, by loading
+its own records, or by writing down why the gap is a public-record gap and not a programme gap — **before** a State
+Fire Marshal or PHMSA records review, and which milepost ranges go into the draft data-integration worksheet it
+hands in beside its own integrity system. The decision belongs to the **integrity-management or records manager at
+a hazardous-liquid pipeline operator** preparing for an inspection, to the regulatory-compliance lead who sits in
+that inspection, and to an integrity-engineering or geohazard consultancy working for one. The selected reach, the
+operator's own files (loaded in the browser, never uploaded) and the notes are local and exported as a draft.
 
-### 1.2 The rules that decide it
+**Not this app:** it scores no risk, ranks no segment and colours nothing by consequence. It draws, infers or
+approximates no high consequence area. It computes no class location (a Part 192 concept; this is a Part 195
+app). It never says the pipe is *n* feet from a fault — only that the published centerline intersects a published
+zone. It is not the operator's stationing, its linear-referencing system or its alignment sheet. It files nothing.
 
-| Rule | Authority | Requires |
+#### Sibling collisions
+
+- **The right-of-way app in this sector** counts the published building footprints that stand inside fixed
+  distance bands either side of the same published centerline, per one-mile unit, and compares two dated aerials
+  with a swipe divider. That subject — what stands *beside* the line, and how the ground beside it changed — is
+  its alone. This app shows **no building footprints, no imagery comparison or swipe, no distance-band counts and
+  no per-mile change list**, and it never uses class-location vocabulary. It may show the same centerline,
+  labelled the same way.
+- **The interconnection app in this sector** screens a developer's shortlist of sites against the distribution
+  utility's published hosting capacity on brushable capacity charts. This app has no sites, no feeders, no
+  capacity and no brushable distribution chart; its one brush is a milepost range on its own ruler.
+- **A property hazard-exposure app in the real-estate sector** reads the same state seismic zones per parcel.
+  This app reads them only along a line, as bands on a milepost ruler, and never per parcel or per address.
+- **A utilities network-operations app** shows live outages and an operating picture over the grid. This app has
+  no live feed, no outage and no stress index; nothing in it changes by the minute.
+- **An emergency impact analyzer** lets the user draw a zone and collects what lies inside it into a tray. This
+  app has no drawn zone and no tray; its unit of display is one line's milepost axis.
+
+**What this app owns, and the others must not copy:** the milepost ruler that breaks where the published
+geometry breaks, the stack of evidence lanes in the evidence-state vocabulary, the provenance chip on every band,
+the per-reach dossier, and the operator-file drop zones.
+
+### 1.2 The rules that decide it (read 2026-11-01)
+
+| Rule | What the text says (read) | What it means here |
 |---|---|---|
-| Integrity management in HCAs — identify, assess, evaluate, repair | **49 CFR §195.452** | the programme itself |
-| **Data integration** — gather and integrate *all* available information about the entire pipeline | **§195.452(g)** | the pack. This is the clause the whole app serves |
-| Baseline + **reassessment at ≤ 5-year intervals** | **§195.452(b), (j)(3)** | assessment dates per segment |
-| Repair conditions — immediate / 60-day / 180-day | **§195.452(h)** | anomaly and dig records |
-| HCA identification (populated areas, drinking-water and ecological USAs, navigable waterways) | **§195.450 / §195.452(a)** | the HCA segment table |
-| Records for the **useful life of the pipeline** demonstrating compliance | **§195.452(l)** | retention, and traceability |
-| External corrosion control / CP criteria | **§195.573**, AMPP-NACE **SP0169** | survey records |
-| Accident reporting | **§195.50, §195.52** | incident history |
-| **Risk analysis + best available technology** on intrastate lines | **Gov. Code §51013.1** (**AB 864**, 2015, post-Refugio), 19 CCR §2020 et seq. | a filed analysis, OSFM-reviewed |
-| Zones of required investigation — surface fault rupture | **Alquist-Priolo Act, PRC §2621 et seq.** | a site investigation before certain projects |
-| Zones of required investigation — liquefaction, seismic landslide | **Seismic Hazards Mapping Act, PRC §2690 et seq.** | *where the state has mapped* |
+| **49 CFR 195.452(g)** — information analysis | an operator "must analyze all available information about the integrity of its entire pipeline and the consequences of a possible failure"; (g)(1) adds that operators "must begin to integrate all the data elements specified in this section starting October 1, 2020" (all attributes by 1 Oct 2022) | The clause the app serves. The export is a **draft** for the operator's data-integration worksheet — the public-record half of "all available information", with each lane's source and state |
+| **195.452(h)(4)** — repair conditions | immediate · within 60 days · within 180 days of discovery | Named as categories of the operator-only repair lane; the app never assigns a feature to one |
+| **195.452(j)(3)** — reassessment | "five-year intervals, not to exceed 68 months" | Why the reassessment lane exists; it is operator-only and fills only from the operator's file — the public layer carries no date |
+| **195.452(l)** — records | "maintain, for the useful life of the pipeline, records that demonstrate compliance" | The operator's record is the record; the app's export is a working paper beside it |
+| **195.450** — high consequence area | commercially navigable waterway · high population area · other populated area · unusually sensitive area (195.6) | HCA status is not public; the HCA lane renders "held by the operator and PHMSA" |
+| **PHMSA ADB-2012-06** (77 FR 26822, 7 May 2012) — records | "Traceable records are those which can be clearly linked to original information about a pipeline segment or facility" (verifiable: confirmed by separate documentation; complete: finalized by signature, date or marking) | The **traceable, verifiable, complete** vocabulary. It is binding gas-rule language (the 2019 gas rule, 84 FR 52180, for MAOP records); on a liquid line it is the inspector's vocabulary by analogy, not a Part 195 requirement — the app says "traceable to a named source and date", never "TVC-compliant" |
+| **Gov. Code §51013.1 (AB 864, 2015)** | new or replacement pipelines "near environmentally and ecologically sensitive areas in the coastal zone shall use best achievable technology … based on a risk analysis conducted by the operator" (read in the 1 Sep 2015 amended bill text; the codified page was not reachable) | **Coastal zone only.** The risk-analysis lane is "not public — filed with the State Fire Marshal" and is shown only where the line is in the coastal zone; elsewhere it is "not applicable", with the reason. The State Fire Marshal's implementing rules are cited as 19 CCR, Div. 1, Ch. 14, Art. 7 (§§2100–2120, effective 1 Oct 2020) — **seen in a search result only; the rule text was not reachable, re-read at EN.18** |
+| **Alquist-Priolo Earthquake Fault Zoning Act** (PRC §2621 et seq.) · **Seismic Hazards Mapping Act** (PRC §2690 et seq.) | statute text not reachable 2026-11-01; cited by name and section only. The CGS dataset record for its unevaluated layer (read) says the program's maps may include "a fourth feature … representing areas not evaluated for liquefaction or earthquake-induced landslides" | **The never-evaluated state comes from the authority, not from this app.** CGS itself publishes "not evaluated" as a feature separate from "no zone" — the app keeps that distinction and never collapses it into clear |
+| **API RP 1187** (1st ed., 27 Aug 2024) | *Pipeline Integrity Management of Landslide Hazards* | Landslides only — not faulting or liquefaction. Named as the geohazard frame; no landslide lane is claimed (the CGS landslide susceptibility surface is a raster, never measured along the line) |
 
-**The words that matter.** PHMSA's own inspection language for records is **traceable, verifiable, and
-complete** — the "TVC" standard. It is a *records* standard, not a data standard: a number is not
-compliant because it is right, it is compliant because you can show where it came from. That distinction
-is the whole design (§2.1).
+**Records, not values.** The inspector's question is whether a value can be traced to its source, not whether
+it is right. That is the whole design: every band carries its authority, its date of record and the date it was
+fetched, and an empty answer says *why* it is empty.
 
-### 1.3 Three findings, measured
+### 1.3 Findings, measured (statewide and two lines, live 2026-11-01 12:56 UTC)
 
-All three were computed on **2026-08-06** from live services, geodesically, over all 707 California
-regulated intrastate hazardous-liquid pipelines (**6,093.1 measured miles**; operators report
-**6,172.48**, a **+1.30 %** difference that validates both figures). Reproduce every one from §4.
+Re-measured for this rebuild from the live services, not copied from v1: all **707** lines of the state's
+published hazardous-liquid pipeline layer (`CA_Pipelines_2018`, last edit 2021-02-05; OID `FID`), fetched at full
+resolution in EPSG:4326, against the three California Geological Survey polygon layers (Alquist-Priolo Earthquake
+Fault Zones 547, Liquefaction Zones of Required Investigation 738, Unevaluated Areas 2,806 — none carries an edit
+date). Line length is geodesic on WGS 84; each line is clipped against the union of the zones it intersects, with
+`make_valid` first (3 fault-zone polygons and 2 unevaluated polygons are invalid as served).
 
-**① 62.1 % of the network runs through ground nobody has evaluated.**
+**① 62.1 % of the network runs through ground no authority has evaluated for liquefaction.**
 
 ```
-     network                             6,093.1 mi   707 lines
-  ├─ in a Liquefaction Zone of
-  │  Required Investigation              1,086.3 mi   17.8 %   335 lines
-  ├─ evaluated, and NOT zoned            1,223.8 mi   20.1 %
-  └─ NEVER EVALUATED                     3,783.0 mi   62.1 %   319 lines
-                                         ─────────────────────
-     zoned x unevaluated overlap               0.0 mi   (clean partition, sums to 100.0 %)
-
-     in an Alquist-Priolo Earthquake
-     Fault Zone                              61.8 mi    1.01 %   88 lines
+network, measured geodesically          6,093.1 mi   707 lines   (operators report 6,172.48 = +1.30 %)
+  in a Liquefaction Zone                1,079.8 mi   17.7 %   335 lines
+  evaluated, and not zoned              1,228.0 mi   20.2 %
+  NEVER EVALUATED                       3,785.4 mi   62.1 %   319 lines  (295 of them 100 %, 3,445.5 mi)
+  zoned × unevaluated overlap               0.00 mi           (a clean partition)
+in an Alquist-Priolo Earthquake Fault Zone 62.3 mi   1.0 %     88 lines
 ```
 
-The Seismic Hazards Mapping Program publishes **2,806** *Unevaluated Areas* against **738** zone
-polygons — the unmapped set is 3.8× the mapped one. So on nearly two-thirds of California's regulated
-liquid mileage, "not in a liquefaction zone" does **not** mean "no liquefaction hazard". It means *no
-one has looked*. Four operators sit at **100 %** unevaluated (El Paso Natural Gas, Plains Marketing,
-Plains Pipeline, Crestwood West Coast); Phillips 66 at 86.8 %; Kinder Morgan at 79.4 % over 1,132 miles.
+The v1 figures (1,086.3 / 1,223.8 / 3,783.0 / 61.8 mi) hold to within 0.6 %; the layers' feature counts are
+unchanged, so the difference is the clipping implementation, not the data. **Rule for the rebuild:** the live
+suite asserts these figures to a stated tolerance and names its clipping method; it never pins v1's decimals.
+The partition is the finding: "not in a liquefaction zone" means "evaluated and not zoned" on 20.2 % of the
+mileage and "nobody has looked" on 62.1 %. Of the twelve longest operator networks, two sit at 100 %
+never-evaluated and four more above 79 %; one sits at 0 %.
 
-And the layer cannot even tell you *which* quadrangle: **`MAPNAME_1` — the one field that looks like
-it names the 7.5-minute quad — is whitespace-only on all 2,806 rows** (so are `LONGITUDE1` and
-`LATITUDE_S`). Verified: `where=MAPNAME_1 IS NOT NULL AND MAPNAME_1 <> ''` returns **0 of 2,806**. An
-unevaluated reach can therefore be *located* but not *named*, so the app exports its station range and
-extent — *"commission a study from MP 0.00 to MP 91.05"* — rather than a quadrangle. The gap is one
-layer deeper than it first appears.
+**② 28.3 % of the network has no machine-readable diameter.** `PIPE_SIZE` is a string with **84 distinct
+forms** (lists such as `8, 10, 12`, inch marks, an outside-diameter decimal, whitespace-only). It is not one plain
+number on **170 lines = 1,723.2 mi = 28.3 %** (v1 counted 169 with a looser rule that accepted a padded value;
+the rebuild pins the rule: digits with an optional decimal, no surrounding whitespace).
 
-**② 28.3 % of the network has no machine-readable diameter.**
+**③ 33.1 % of the network sits on a centerline that is not continuous.** **145 of 707 lines are multipart**,
+carrying **2,019.1 mi**; the most fragmented line has **80 parts**; the worst inter-part gap remains the
+5-part, 217.6-mi line 1341. Parts carry no order and no measure, so a cumulative milepost would teleport across
+the gap. The ruler breaks where the geometry breaks.
 
-`PIPE_SIZE` is a `String(254)` with **84 distinct forms**: multi-diameter lists (`'8, 10, 12'`,
-`'4, 6, 8, 16'`), inch marks (`'8"'`), a mixed form (`'6", 8 "'`), an outside-diameter decimal
-(`'8.625'`), comma styles with and without spaces, and **whitespace-only on 6 lines**. It is not a single
-plain number on **169 lines = 1,723.1 mi = 28.3 %** of the network. Diameter is a primary material
-attribute under §195.452(g), the input to every ILI tool selection and every burst-pressure calculation.
-The public record cannot supply it as a number on more than a quarter of the mileage.
+**④ The two demonstration lines** (live, same run; fault-trace crossings from the CGS Quaternary fault layer):
 
-**③ 33.1 % of the network sits on a centerline that is not continuous.**
+| Line | Commodity · size | Parts | Measured vs reported | Fault zone | Liquefaction zone | Never evaluated | Fault traces crossed |
+|---|---|---:|---|---:|---:|---:|---:|
+| **0015** — a 24-in crude line on the Santa Barbara coast | Crude Oil · `24` | 1 | 10.64 vs 10.64 mi | 0.00 mi | 0.00 mi | **10.64 mi = 100 %** (2 polygons) | 0 |
+| **0274** — a refined-products line in the East Bay | Refined Product · `10` | 1 | 91.05 vs 91.21 mi (−0.18 %) | 0.32 mi (2 zones) | 0.00 mi | **91.05 mi = 100 %** (13 polygons) | 3 |
 
-**145 of 707 lines (20.5 %) are multipart**, carrying **2,019.1 mi (33.1 %)**. One line has **80 parts**.
-The worst inter-part gap is **108.1 miles** (PLINEID 1341, El Paso Natural Gas — 5 parts, 217.6 mi). The
-parts carry no order and no measure.
+Line 0015 is the only line in the published layer that touches both ends of the coastal crude route the demo
+follows (matched by route, size and length at the sector re-probe). Its companion inland line on that route is
+**not in the published layer** at all — by size, length or route — so it renders as a cited absence ("not in the
+public layer"), never as a stand-in. On 0015 every register-backed lane is clean (one part, a plain diameter,
+length within 0.0 %), no fault zone or fault trace is mapped across it, and the liquefaction lane is **entirely
+never-evaluated**: the public record is as good as it gets on this line, and it still cannot say whether the
+ground under any of its 10.64 miles has been looked at.
 
-This is the constraint that decides the design. A milepost axis computed as "cumulative distance along
-the geometry" would silently **teleport up to 108 miles** between parts, and every station printed on the
-evidence pack downstream of that jump would be wrong. The app therefore **refuses to synthesise a
-continuous axis**: the ruler breaks where the record breaks, and the break is labelled with its gap
-(§2.1). That refusal is the single most important honest act in the app.
+**⑤ What v1's building taught, kept as binding rules** (each was a real defect in v1, found by building or
+by a browser):
 
-### 1.4 The evidence horizon — the pack has 12 lines and the public record fills 3
+- A bare `except: continue` in a measurement script silently dropped 5 of 13 invalid polygons and reported
+  53 of 91 miles unevaluated instead of 91.05. **No measurement code swallows an error; invalid geometry is
+  repaired (`make_valid`) and counted.**
+- The unevaluated layer's `MAPNAME_1` looks like the quadrangle name and is whitespace on all 2,806 rows
+  (`LONGITUDE1`, `LATITUDE_S` too). **An unevaluated reach is exported by station range and extent, never by a
+  quadrangle name.**
+- Vertex-snapped band edges drew a hairline "evaluated, not zoned" sliver between two abutting unevaluated
+  polygons — manufacturing the one state that must never be manufactured. **Band edges are refined by bisection
+  to about a metre; the app reproduces an independent clip to 0.01 mi.**
+- "Evidenced" painted in the danger colour made a complete record look like the worst case. **Evidenced and
+  evidenced-hazard are different states with different ink; red is rationed to mapped hazards.**
+- A network-wide verdict stamped on every line called a clean line "unverifiable". **Diameter and stationing
+  states are decided per line, with the reason printed on the row.**
+- `PLINEID` is a zero-padded string; coercing `"0274"` to `274` made every row of an operator's file miss.
+  **Identifiers are strings; only magnitudes are numbers.**
+- A map built inside a hidden page fitted to a zero-size container. **Fit on first reveal.**
+- Hazard alpha tuned for a pale basemap vanished on a topographic one. **Hazard opacity follows the basemap.**
 
-| # | Evidence line | Citation | Public record |
+### 1.4 The evidence horizon — fourteen lanes, four sector states
+
+The pack is fourteen evidence lanes, each in exactly one of the app's own states — *evidenced* · *evidenced-hazard*
+· *evidenced-absent* · *never-evaluated* · *operator-only* · *unverifiable* — and each of those maps to one of the
+four sector states in the legend: **published and shown** (evidenced, evidenced-hazard, and unverifiable shown
+verbatim with its reason) · **evaluated and none found** (evidenced-absent; the liquefaction lane's "evaluated, not
+zoned" reach) · **not public, held by a named holder** (operator-only; HCA held by the operator and PHMSA) · **never
+evaluated** (the CGS Unevaluated Areas). "Not public" and "never evaluated" are never drawn as clear.
+
+| # | Lane | Rule it serves | From the public record |
 |---|---|---|---|
-| 1 | Commodity | §195.452(g) | ✅ `COMMODITY`, 7 classes |
-| 2 | Nominal diameter | §195.452(g) | ⚠️ **present, not verifiable** — 84 string forms, unusable on 28.3 % |
-| 3 | Length / stationing | §195.452(g) | ⚠️ **present, contradictory** — reported 6,172.48 vs measured 6,093.1 mi; discontinuous on 33.1 % |
-| 4 | Wall thickness · grade · seam type · manufacturer | §195.452(g) | ⛔ **absent** — the layer has 5 descriptive fields, none of them a material property |
-| 5 | Install year / construction records | §195.452(g) | ⛔ **absent** — no date field of any kind |
-| 6 | MAOP + its supporting record | §195.406 | ⛔ **absent** |
-| 7 | HCA segment identification | §195.450, §195.452(a) | ⛔ **absent by policy** — NPMS releases HCA only to operators and government officials; the Public Viewer serves one county per session and excludes it |
-| 8 | Baseline + reassessment dates | §195.452(b), (j)(3) | ⛔ **absent** |
-| 9 | Anomaly / repair / dig records | §195.452(h) | ⛔ **absent** |
-| 10 | Cathodic protection surveys | §195.573, SP0169 | ⛔ **absent** |
-| 11 | Incident / release history | §195.50, §195.52 | ⛔ **not serviceable** — see the probe below |
-| 12 | AB 864 risk analysis + BAT | Gov. Code §51013.1 | ⛔ **absent** — filed with OSFM, not published |
-| 13 | Surface fault rupture | PRC §2621 | ✅ 61.8 mi on 88 lines |
-| 14 | Liquefaction | PRC §2690 | ◐ **17.8 % zoned · 20.1 % clear · 62.1 % never evaluated** |
+| 1 | Commodity | 195.452(g) | published — `COMMODITY` |
+| 2 | Nominal diameter | 195.452(g) | published per line; unverifiable on 170 lines (finding ②) |
+| 3 | Length / stationing | 195.452(g) | measured on the published centerline; unverifiable where multipart or > 2 % off the reported length |
+| 4 | Wall thickness · grade · seam · manufacturer | 195.452(g) | operator-only |
+| 5 | Install year / construction records | 195.452(g) | operator-only — the layer has no date field |
+| 6 | MAOP and its record | 195.406 | operator-only |
+| 7 | High consequence area segments | 195.450 · 195.452(a) | not public — held by the operator and PHMSA |
+| 8 | Baseline and reassessment dates | 195.452(b), (j) | operator-only |
+| 9 | Anomaly, repair and dig records | 195.452(h) | operator-only |
+| 10 | Cathodic-protection surveys | 195.573 | operator-only |
+| 11 | Incident and release history | 195.50 · 195.52 | not serviceable — the federal incident data is a download, not an endpoint; enters through the operator-file path or not at all |
+| 12 | Risk analysis and best achievable technology (coastal zone) | Gov. Code §51013.1 | not public — filed with the State Fire Marshal; "not applicable" off the coastal zone, with the reason |
+| 13 | Surface fault rupture | PRC §2621 | published — CGS fault zones (and fault traces as marks) |
+| 14 | Liquefaction | PRC §2690 | published / evaluated-none / **never evaluated** (finding ①) |
 
-PHMSA does publish incident data — but not as a service:
+**Three of fourteen lanes are answerable from the public record on every line** (commodity, fault zones,
+liquefaction where evaluated); diameter and stationing add two on a line whose register is clean, as on 0015 and
+0274. The per-line count is computed from the lane states by the shipped function, never typed as a constant.
 
-```
-$ curl -s "https://data.transportation.gov/resource/qdme-9bbm.json?\$limit=1"
-{"error":true,"message":"no row or column access to non-tabular tables"}
-```
+### 1.5 Reference solutions (product pages read 2026-11-01)
 
-Every pipeline-incident dataset in that catalogue resolves to `type: href` — a download, not an
-endpoint. So line 11 cannot be assembled live by any application, ours included. It enters through the
-client-CSV path or not at all.
+Every product below was read on its own page (or marked where only secondary text was reachable). The question
+asked of each: does it show, per value or per segment, **which authority produced it and when**, and does it
+render **"never evaluated" or "not available" as a state distinct from "no hazard"**?
 
-**Three of fourteen lines of the pack are answerable from the public record.** The app says so on its
-face, and — this is the point — it says so *per milepost*, so the statement is a work list rather than a
-disclaimer.
-
-### 1.5 Reference solutions (benchmark + coexist, never copy)
-
-**The incumbent is the alignment sheet**, and it is 100 years old. Every product below either produces
-one or feeds one.
-
-| Vendor / product | Owns | Blind to |
+| Product | What its page says it does | Provenance per value? An explicit "never evaluated" state? |
 |---|---|---|
-| **New Century Software (MISTRAS)** — *SheetCutter Pro* + *TemplateDesigner Pro* + *Facility Manager*; Esri Partner, Fort Collins, founded 1994; the default choice for operators standardised on ArcGIS | automated alignment-sheet generation with dynamic segmentation over LRS and non-LRS sources (geodatabase, Oracle, SQL Server, Excel); pipeline data QC | it *renders* the sheet beautifully. The sheet asserts values; it does not carry, per value, the provenance an inspector asks for |
-| **DNV — Synergi Pipeline Integrity** | risk-based inspection planning, corrosion prediction, defect assessment, fitness-for-service | the engine is the product, so the arithmetic is necessarily opaque; a "we cannot know this" panel is commercially impossible inside it |
-| **ROSEN — ROSYMS PIM / integrity data warehouse** | ILI-to-integrity lifecycle, API 1160 / CSA Z662 compliance, GIS integration, dashboards | strongest where the ILI run exists; the pack's *empty* lines are outside its frame |
-| **Baker Hughes** · **Metegrity (Visions)** · **Dynamic Risk (IPM)** | enterprise integrity with SAP/Oracle work-order flow-through; quantitative risk | enterprise-priced, enterprise-paced, and the record-quality story is an internal report, not a screen |
-| **EnerSys — POEMS Program Suite** (`ComplyMgr`, `ICAM`, `pSEc`) | documenting the *programme* and proving Plan-Do-Check-Act to a regulator | programme-level, not milepost-level; it proves the process ran, not that the ground under MP 47 was ever mapped |
-| **Audubon**, **Geosyntec**, **Teren** and the API RP 1187 / INGAA geohazard consultancies | landslide and geohazard programmes; the 2023 INGAA *Framework for Geohazard Management* and API **RP 1187** (2024) both name **data management** as the critical component | consulting engagements produce a report at a date, not a standing instrument the operator drives |
-| **Esri** — ArcGIS Pipeline Referencing, UPDM; **PODS** the data model | the LRS itself; the schema everyone else conforms to | a model, not an answer. Nothing in PODS records *whether an authority has ever evaluated the ground* |
-| **PHMSA NPMS** · **CA OSFM Pipeline Safety Division** | the authoritative registers | NPMS is deliberately restricted (one county per public session, no HCA); OSFM's estate returns **HTTP 403** to non-browser clients |
+| **New Century Software (MISTRAS) — SheetCutter Pro** | "provides automated alignment sheets"; "visualize data from a variety of sources in one location" | No. The sheet asserts values |
+| **New Century — Facility Manager** | "identification of gaps and overlaps within the data"; staged data verified "while maintaining historical records" | No. Its "gaps" are linear gaps in the operator's event data, not unevaluated ground |
+| **DNV — Synergi Pipeline** | "data management, integrity, and risk analysis platform"; "mature and audit proven risk models" | No. Scores risk |
+| **ROSEN — NIMA** | "traceable, verifiable and complete records are essential for comprehensive assessments and compliance" | Closest wording, as a services claim; no per-value source display |
+| **Dynamic Risk — IRAS** (partner listing) | "Integrated Risk Assessment System … will streamline your integrity management processes" | No. Scores risk |
+| **Baker Hughes — Cordant** | mechanical integrity, inspection data management, risk-based inspection, pipeline integrity | No |
+| **Metegrity — Visions** | asset-integrity and inspection data (home page, truncated) | Nothing visible |
+| **Esri — ArcGIS Pipeline Referencing / UPDM** | "detecting gaps, overlaps, and invalid measures on events" | No. Measure gaps on a route, not evaluation coverage |
+| **PODS** | "the industry's trusted pipeline data model" | A schema; no claim either way |
+| **Audubon — MAOP Validation Tool** (2021 datasheet) | "place of record for contributing data"; "traceable, verifiable, & complete (TVC) data"; Part 192 and 195 | The nearest: a place of record per contributing datum, for MAOP records — not hazard coverage, no "not evaluated" state |
+| **TRC — TVC records service** | operators must "complete TVC assessments, identifying and remediating any records gaps" | A consulting service (priced per mile), gas-focused; gaps analysed, not rendered |
+| **OneBridge — Cognitive Integrity Management** (secondary text only; listing returned 403) | normalises and aligns in-line inspection data, calculates anomaly growth | No; inspection-data analytics |
+| **GE Smallworld MAOP Calculator** (2013, secondary text only) | links "records clearly to the original design or testing information" | Per-record link to source; markets *filling* data gaps, not showing them |
+| **PHMSA NPMS Public Viewer** (read) | "minimum accuracy … +/-500 feet"; does not display closer than about 1:24,000; not for exact locations (one county per session per a 2018 fact sheet only) | The federal register, restricted by design — cited, never bound |
+| **CA State Fire Marshal, Pipeline Safety** (pages returned 403; secondary text only) | keeps a pipeline mapping system "to aid in enforcement, inspection, and emergency response" | Internal; no published risk analyses found |
 
-**The gap.** Every product above is **assertive**: it shows you a value. Not one is **evidential**: none
-shows you, per value, *which authority produced it, on what date, in answer to what query, and what it
-means that the answer is empty*. The industry's own standard for records is traceable-verifiable-complete
-— and there is no screen anywhere in this market whose unit of display is the traceability of a value
-rather than the value.
+Dropped from the starting list after reading: a control-room-management suite that had been listed as an
+integrity tool (its page is about control-room records under API 1167/1168, not integrity data).
 
-### 1.6 Our edge
+**What the reading shows.** No product page read states, per value, which authority produced it and when; none
+renders "never evaluated" as its own state. Where a product says "gaps" it means a stretch with missing event or
+sensor data. The integrity platforms score risk on the operator's data; the records tools validate MAOP documents.
+The distinction this app is built on — *not evaluated is not clear* — is made by the state geological survey
+itself and is carried by none of the products. (The claim is limited to the public pages read on 2026-11-01.)
 
-AI-authored, MIT/open, runs on **Strata *or* ArcGIS**, sovereign/on-prem. And the structural one: **we can
-render an empty lane with its citation, because we have no engine to protect.** A vendor whose risk model
-*is* the product cannot ship a strip that is two-thirds hatched — it would be marketing against itself.
-For an evidence pack, the hatching is the most valuable ink on the page.
+### 1.6 Our edge — the new number
 
-Coexistence: New Century keeps the alignment sheet; Synergi and IPM keep the risk model; PODS/UPDM keeps
-the schema; ROSEN keeps the ILI. This sits **upstream of all of them** and answers a question none of
-them is shaped to ask.
+**The number:** *"Line 0015: 10.64 of 10.64 miles run through ground no authority has evaluated for liquefaction —
+on a line whose public register is otherwise clean — and 9 of its 14 evidence lanes cannot be filled from any public
+endpoint (six operator-only, three not public or not serviceable)."* Network-wide: **3,785 of 6,093 measured miles (62.1 %)**, on 319 of 707 lines.
 
-### 1.7 Standards, statutes & organizations to speak fluently
+No benchmark read in §1.5 can produce this sentence, because each one shows a value and none renders *which
+authority produced it, when, and what an empty answer means*. The integrity platforms take the operator's own data
+as the record; the hazard layers are shown as zones, so absence reads as clear. This app's structural advantage is
+that it has no risk engine to protect: it can draw a strip that is mostly hatched, and the hatching is the most
+useful ink on the page — it is the work list the integrity manager takes into the review. Coexistence, not
+replacement: the alignment-sheet tool keeps the sheet, the integrity platform keeps the risk model, the pipeline
+data model keeps the schema, the inspection vendor keeps the in-line inspection data.
 
-- **49 CFR Part 195** — hazardous liquid. §195.450 (HCA definitions), **§195.452** (IM; **(g)** data
-  integration, **(h)** repair conditions, **(j)(3)** 5-year reassessment, **(l)** records), §195.406
-  (MAOP), §195.573 (CP), §195.50/§195.52 (accident reporting).
-- **49 CFR Part 192** — gas. Named here only for contrast: **§192.607** (material verification) and
-  **§192.624** (MAOP reconfirmation — **50 % of mileage by 3 July 2028, 100 % by 2 July 2035**) are the
-  loudest "records are the deliverable" clauses in US pipeline regulation, and they are the reason the
-  TVC vocabulary is now industry-wide. **Out of scope for the CA demo** — see §1.8.
-- **TVC** — *traceable, verifiable, complete*. PHMSA's records standard.
-- **AB 864 (2015)**, Gov. Code **§51013.1**, 19 CCR **§2020** — California's post-**Refugio** (Plains
-  All American Line 901, May 2015) requirement for a risk analysis and best available technology on
-  intrastate lines in environmentally and ecologically sensitive areas.
-- **CA OSFM Pipeline Safety Division** (CAL FIRE) — regulates intrastate hazardous liquid pipelines,
-  including offshore state waters. **CPUC** regulates intrastate gas (GO 112-F). **PHMSA** regulates
-  interstate.
-- **Alquist-Priolo Earthquake Fault Zoning Act** PRC §2621 et seq. · **Seismic Hazards Mapping Act**
-  PRC §2690 et seq. · **CGS** publishes both.
-- **API RP 1187** (2024, landslide hazards) · **API RP 1160** (liquid IM) · **INGAA** *Framework for
-  Geohazard Management* (2023) · **ASME B31.4/B31.8S** · **AMPP** (ex-NACE) **SP0169**.
-- **PODS** (Pipeline Open Data Standard) · Esri **UPDM** / **ArcGIS Pipeline Referencing** · **NPMS**.
-- **ILI** vocabulary: MFL, UT, EMAT, IMU/geometry, ERF, dig sheet, `station`/`chainage`/`engineering
-  station`, alignment sheet, dynamic segmentation.
+### 1.7 Standards and how each binds
 
-### 1.8 Honest scope — what this is **not**
+| Standard | Status (2026-11-01) | Binds as |
+|---|---|---|
+| 49 CFR 195.452 (g), (h)(4), (j)(3), (l) · 195.450 | read (eCFR / LII; last substantive amendment 2023-08-01) | the lane list, the operator-only lanes, the draft's title |
+| PHMSA ADB-2012-06 (TVC definitions) · 84 FR 52180 (2019 gas rule) | read | vocabulary only — "traceable to a named source and date"; never a compliance claim |
+| Gov. Code §51013.1 (AB 864) | read in the 2015 amended bill text | coastal-zone risk-analysis lane, not public; both demo lines intersect the Coastal Zone layer (live 2026-11-01) |
+| 19 CCR §§2100–2120 (State Fire Marshal coastal BAT rules) | **search result only** — re-read at EN.18 or cite by article only | named, never quoted |
+| PRC §2621 (Alquist-Priolo) · PRC §2690 (Seismic Hazards Mapping) | statute text unreachable; the CGS dataset record read | the fault and liquefaction lanes, as the publisher's zones, never re-drawn |
+| API RP 1187 (1st ed., Aug 2024) | title and date read | landslide frame named; no landslide lane claimed |
+| PODS · Esri UPDM / Pipeline Referencing · NPMS | pages read | the systems of record the app sits beside |
+| 49 CFR 192.607 / 192.624 | not re-read (v1 read 2026-08) | contrast only — no gas lane is rendered |
 
-- **Not a natural-gas application.** A keyword sweep of the CA catalogue's 2,569 endpoints returns **no
-  gas transmission or distribution centerline** of any kind. Part 192, §192.624 and the MAOP-reconfirmation
-  clock are therefore discussed but never *rendered*; the demo is Part 195 / AB 864 only.
-- **Not the operator's LRS.** Stationing is measured along the **published 2018 centerline** in its
-  **digitised direction**, which need not match the operator's engineering stationing or its origin. Every
-  milepost on screen and in every export is labelled *"measured, published centerline"*.
-- **Not a risk score.** Nothing here is ranked, weighted or coloured by consequence. See the rejected
-  rival in §2.1.
-- **Not an HCA tool.** HCA data is deliberately not public (§1.4 line 7). No HCA is drawn, inferred or
-  approximated anywhere.
-- **Not positionally precise.** A 2018 compilation last edited 2021-02-05, at statewide scale. No claim
-  is made tighter than "this line intersects this zone", and never "the pipe is *n* feet from the fault".
-- **Not a substitute for the site investigation.** An unevaluated band tells you a study is required. It
-  does not tell you the answer the study would give.
-- **Not a submission.** Nothing here is filed with OSFM or PHMSA. It is the working paper you assemble
-  *before* you write what you file.
+### 1.8 Honest scope
+
+- **Hazardous liquid only.** No gas transmission centerline is public in California, so Part 192 (and its
+  MAOP-reconfirmation clock) is named for contrast and never rendered. A gas variant runs only on an operator's
+  own centerline, loaded in the browser — a paid-engagement extension, not this demo.
+- **Not the operator's stationing.** Mileposts are measured along the **published 2018 centerline** in its
+  digitised direction; direction, origin and part order are the publisher's. Every milepost on screen and in
+  every export reads "measured, published centerline — not the operator's stationing".
+- **No risk score, no ranking, no consequence colouring.** Both factors of a risk score are missing from the
+  public record (material, age, coating, CP and inspection for likelihood; HCA for consequence). The rejected
+  rivals stay rejected: a risk surface, and a reassessment clock built on a date the public layer does not carry.
+- **No HCA**, drawn, inferred or approximated. NPMS is cited as a restricted register, never bound.
+- **Not positionally precise.** A statewide compilation; no claim tighter than "intersects", never "n ft from".
+- **Not a site investigation.** A never-evaluated band says a study is required in that reach; it does not say
+  what the study would find.
+- **Not a submission.** Nothing is filed. The export is a **"Draft for the 195.452(g) data-integration
+  worksheet"**, watermarked "DRAFT — not a filing", carrying every lane's state, citation and vintage.
+- **No public persona.** An evidence pack is an internal working paper; pairing pipeline stationing with hazard
+  exposure on a public page is a security question the design declines. Nothing finer than the published
+  centerline is derived; no valve, station or facility detail is shown.
+- **Write rule.** Read-only. The operator's files (inspection, dig, CP, HCA tables) load client-side only, are
+  labelled "local — not shared" and leave only through the draft export. Optional write-back is documented only
+  for the operator's own authenticated ArcGIS pipeline service, never required. Nothing needs a shared write, so
+  the pick survives unchanged.
+- **Market.** California, because that is where the state publishes both the pipeline layer and a seismic
+  programme with an explicit *unevaluated* surface — the data is verifiable here, not necessarily the buyer.
+- **English only.** v1's right-to-left note is struck; no second language is built.
+
+### 1.9 The v1 app — what it got right, what it got wrong, what changes
+
+**Right, and kept:** the question and the evidence-horizon framing; the alignment strip whose ink is provenance;
+the broken ruler at multipart gaps; per-line lane states; bisection-refined band edges; the operator-file drop
+zones as the pilot path; the rejected risk surface and reassessment clock; the light theme with the never-evaluated
+amber darkened to clear 4.5:1; and nothing seeded — empty lanes render empty with their citation.
+
+**Wrong, and fixed in v2:**
+
+- It was **not self-contained**: the recipe leaned on a per-solution catalog and a design proposal beside it. v2
+  inlines every fact.
+- The working folder had **no server, no suites and no README** — only the old project did. v2 ships all three
+  suites (live · offline · real-browser drive with the map-controls conformance) in the sector's port range.
+- It authored an **OpenFreeMap** basemap (`ofm-positron`). v2 uses the keyless catalog, the theme-following pair
+  and the full gallery.
+- It showed **fetch time only**. v2 shows a vintage chip per lane — publisher, date of record (the layer's own
+  edit date, or "no edit date published" for the CGS layers), date fetched, stated cycle.
+- Its export was titled as a "pack" and a "dossier" that read as final. v2's is a **"Draft for the 195.452(g)
+  data-integration worksheet"**.
+- Its demo line was a refined-products line chosen for convenience. v2 leads with **line 0015** (the coastal crude
+  line, 100 % never evaluated on a clean register) and keeps **0274** as the second line and **1341** pinned so the
+  broken ruler is always one click away.
+- It carried an unrendered `AppLayout`. v2 is the house vanilla pattern and says so; the layout sketch is kept
+  for the record only.
+
+**What changes for the private buyer:** the persona is named — the integrity or records manager the week before
+a records review — and the operator-file path is the pilot: their files, in their browser, filling their lanes,
+with the public-record lanes unchanged beside them.
+
+**§1 verdict (EN.17):** nothing invalidates the pick or reshapes the design. The purpose, the alignment strip and
+the evidence states stand; the figures re-measure within 0.6 %. Three things change the build (EN.18–EN.21): the
+demo leads with line 0015; the risk-analysis lane is coastal-zone-only, "best achievable technology"; and the
+draft's vocabulary is "traceable to a named source and date", never "TVC-compliant".
 
 ---
+
+> ## ⚠ NOT A SPEC — v1 recipe §2–§9 below, kept verbatim until EN.18 rewrites them
+>
+> Everything below this banner is the v1 text (2026-08-06). It cites files that no longer stand beside this
+> recipe, an OpenFreeMap basemap and an old port. **Do not build from it.** EN.18 replaces it with a
+> self-contained §2–§8 built on §1 above.
 
 ## 2. UI design spec (front-loaded)
 
@@ -552,8 +487,9 @@ On a **multipart** line the ruler is drawn broken:
           { "kind": "section", "mode": "fixed", "children": [
             { "kind": "widget", "widget": { "id": "map", "type": "map",
                 "props": { "config": { "$ref": "layers.json" },
-                  "controls": { "navigation": true, "scale": true, "legend": true,
-                                "basemapSwitcher": true, "layerList": true } } } },
+                  "mapControls": { "scale": true,
+                                   "basemap": { "recommendedExtras": ["opentopomap"],
+                                                "theme": { "light": "vt-gray", "dark": "vt-gray-dark" } } } } } },
             { "kind": "widget", "widget": { "id": "statusbar", "type": "status-bar",
                 "props": { "crs": "EPSG:4326", "precision": 5 } } } ]}
         ]},
@@ -612,7 +548,7 @@ On a **multipart** line the ruler is drawn broken:
           { "kind": "section", "mode": "fixed", "children": [
             { "kind": "widget", "widget": { "id": "map2", "type": "map",
                 "props": { "config": { "$ref": "layers.json" },
-                  "controls": { "navigation": true, "scale": true, "legend": true, "layerList": true } } } } ]},
+                  "mapControls": { "scale": true } } } } ]},
           { "kind": "column", "gap": 8, "children": [
             { "kind": "widget", "widget": { "id": "partition", "type": "stacked-bar",
                 "props": { "title": "6,093.1 measured miles by evidence state", "horizontal": true, "thickness": 34,
@@ -690,7 +626,7 @@ confusion pair, so the non-colour channel is the primary encoding and hue is the
 legend swatches carry the same patterns so they cannot drift from the strip.
 
 Map ink is theme-aware and lives in one table read by both the map and the legend. Basemap keyless and
-mode-paired (CARTO Positron / Dark Matter); `esriSMSCircle`/`esriSMSSquare` only; hazard polygons at
+theme-following — pair `vt-gray` / `vt-gray-dark` (keyless catalog, `mapControls.basemap.theme`); `esriSMSCircle`/`esriSMSSquare` only; hazard polygons at
 ~40/255 alpha so overlapping zones stay readable. Tabular monospaced numerals wherever a station meets a
 citation.
 
@@ -738,7 +674,7 @@ Its label says so.
 ### 2.5 Capabilities to use
 
 Layout `splitter` ×3 · `panel` ×2 · `accordion` · `flow-row` · `section mode:"fixed"` · widgets
-`map legend layer-panel basemap table chart carto stacked-bar filter query kpi gauge feature-info
+`map` (standard map controls: layers · basemap · legend in the fixed cluster) `table chart carto stacked-bar filter query kpi gauge feature-info
 data-actions analysis add-data text status-bar share print theme-switch page-nav` + the one app-local
 `alignment-strip` · triggers `filterChange categorySelect rowSelect featureSelect rangeSelect
 extentChange recordsChange hover flash` · actions `filter zoomTo panTo flash viewInTable showStatistics
@@ -889,7 +825,7 @@ programme, not just its own data.)*
 | **ILI · digs · CP · MAOP · material · AB 864** | ⛔ not public | ⛔ | required CSV |
 | **Incident history** | ⛔ | ⛔ **non-tabular** on data.transportation.gov (§1.4) | optional CSV |
 | **Gas transmission centerline** | ⛔ **does not exist** in the CA catalogue | restricted | — |
-| Basemap | keyless OSM · CARTO Positron/Voyager/Dark · OpenTopoMap | | |
+| Basemap | the `@strata/map-controls` keyless catalog — `vt-gray` / `vt-gray-dark` theme pair, `opentopomap` as a recommended extra (geohazard context) | | |
 
 ### 3.3 The demo region and the demo line
 
@@ -1048,7 +984,7 @@ Launch with `/recipe energy_pipeline-integrity-evidence-pack`. Ask each group, *
 | 7 · Ignorance | Show the "never evaluated" state? | **yes — it is 62.1 % of the network** · no | the hatched lane and the inverted gauge |
 | 8 · Your records | Upload operator CSVs now? | **skip — show the empty lanes with citations** · material · ILI/digs · CP · HCA | `FileDataSource`s behind the accordion |
 | 9 · Network page | Include the statewide roll-up? | **yes** · no | page `network` + the partition bar |
-| 10 · Look | Light or dark? | **light** (it is an alignment sheet; prints anyway) · dark | `ThemeSpec.mode` + `basemapForTheme` |
+| 10 · Look | Light or dark? | **light** (it is an alignment sheet; prints anyway) · dark | `ThemeSpec.mode`; the basemap follows the theme (`vt-gray` / `vt-gray-dark`) |
 | 11 · Export | What does the print button produce? | **the Evidence Pack** — line, 14 rows, every band, every provenance chip, the axis caveat · summary only | `print` exhibit + `table` CSV |
 | 12 · Locale | English only, or EN + AR/RTL? | **EN only** (CA statutes are English) · EN + AR | `i18n`; the strip mirrors under RTL |
 
@@ -1104,7 +1040,9 @@ G. /panel statistics + /panel chart + /panel carto — page 2:
 H. WIF: author AppLayout.connections — the 19 rows of §2.7. Shipped emitters ONLY;
    no window, no buttonClick, no navigate. Verify the signature loop end to end.
 
-I. Controls + composed export: scale, legend, basemapSwitcher, layerList; status-bar in EPSG:4326;
+I. Controls + composed export: the standard map controls (vendored; layers, basemap gallery, legend are
+   in the fixed cluster) + `mapControls.scale: true`; Esc closes an open popup first, then open
+   drawers/panels, then app steps; status-bar in EPSG:4326;
    print = the Evidence Pack (line · 14 rows · every band · every provenance chip · the axis caveat);
    share deep-link carrying ?line= and ?mp=.
 ```
@@ -1133,7 +1071,7 @@ I. Controls + composed export: scale, legend, basemapSwitcher, layerList; status
 | Every evidenced band carries a provenance chip | ✅ service · query · UTC · rows · ms, in the strip and in the export |
 | The app never claims to be a filing or the operator's LRS | ✅ splash + header vintage + footer + ruler label + every export |
 | `responsive.small` collapses every side-by-side row | ✅ both splitters → column; lines → `dock:"top"`; **the strip stays horizontal and scrolls**; 240 px map floor |
-| Basemap keyless; everything EPSG:4326 | ✅ CARTO/OSM only; `outSR=4326` on every request |
+| Basemap keyless; everything EPSG:4326 | ✅ `@strata/map-controls` keyless catalog only; `outSR=4326` on every request |
 | No proxy is required | ✅ CORS verified open on all three servers (§4 step 13) |
 | Runs on Strata **and** ArcGIS | ✅ read-only throughout; the CSV path writes to a client-side `FileDataSource` only |
 | Gas (Part 192) is discussed but never rendered | ✅ §1.8 — no CA public gas centerline exists |

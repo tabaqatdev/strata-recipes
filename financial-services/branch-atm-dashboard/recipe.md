@@ -345,7 +345,7 @@ These are hard constraints, not preferences. Each is checked in §6.
 | B3 | **No route line on a road network, anywhere.** | Engineer-to-site and CIT legs are drawn as **straight connectors carrying a printed straight-line distance**. Nothing is called optimal, no visit order is computed, no stop is reordered. |
 | B4 | **Near-real-time by refresh, not streaming.** | `refreshIntervalSeconds` on the telemetry layer plus a **visible as-of stamp** in the header. No transaction stream and no claim of one. When the stamp is older than two refresh cycles the header turns amber and says so. |
 | B5 | **No per-feature write path; team-level views only.** | Dispatch is **propose-and-acknowledge locally** unless a writable, authenticated ESRI backend is named (`@strata/auth-arcgis`; `assertEsriBackend` throws for a `strata` backend). No per-user row entitlement: the app is designed for a **desk**, not for a named engineer's private queue. |
-| B6 | **On-prem behind the perimeter.** | Every public source in §3 is a **build-time download**; the shipped app makes no runtime call to a public host except its own tile cache. Basemaps are keyless OSM-derived (CARTO Dark Matter / Positron in the template; a local tile cache in deployment). |
+| B6 | **On-prem behind the perimeter.** | Every public source in §3 is a **build-time download**; the shipped app makes no runtime call to a public host except its own tile cache. Basemaps are keyless (the catalog pair OpenStreetMap `osm` / `osm-dark` in the template; a local tile cache in deployment). |
 | B7 | **Templates ship synthetic data — seeded and labelled.** | One RNG seed, `20260818`, recorded in §5.B. Synthetic columns and the whole ATM estate carry a **persistent on-screen notice**, never a status-line whisper, and **never enter a measured figure** (§2.3). |
 | B8 | **English only.** | One language. LTR throughout. No `lang-switch`, no `I18nProvider` locale beyond `en`, no RTL mirroring, and no bilingual field alias, popup label, legend label, KPI caption, chip, export header or PDF string. |
 | B9 | **Every availability figure carries its convention.** | The app prints **essential functions** — a device counts as in service only when dispenser, card reader and network are all up — beside every availability number, on screen and in every export (§1.B(1)). |
@@ -522,7 +522,7 @@ still full width, so the ticker is an index into the map and never the protagoni
           { "kind": "column", "style": { "flex": "1 1 auto", "minHeight": "320px" }, "children": [
             { "kind": "widget", "widget": { "id": "map-pulse", "type": "map",
               "props": { "config": { "$ref": "layers.json" },
-                         "controls": { "navigation": true, "legend": true, "basemapSwitcher": true, "layerList": true, "scale": true } } } }
+                         "mapControls": { "scale": true } } } }
           ]},
           { "kind": "column", "style": { "width": "320px" }, "gap": 8, "children": [
             { "kind": "widget", "widget": { "id": "ticker", "type": "table",
@@ -614,7 +614,7 @@ rather than a formatted clock, which is honest but ugly, and it is the one place
     "--strata-radius-md": "6px",
     "--strata-motion-fast": "90ms"
   },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "osm", "dark": "osm-dark" }
 }
 ```
 
@@ -709,9 +709,9 @@ Four properties make it defensible, and all four are visible on screen:
 | `theme-switch` | Dark ops ↔ light print, `initial` matched to `theme.mode`. |
 | `text` | Title, the two printed captions, the persistent footer notice. |
 | `button` | `[Export outage record]` on Dispatch. |
-| `legend` | On by default via `map.controls.legend`; interactive, and it is where the state vocabulary is named in words. |
-| `basemap` | Via `map.controls.basemapSwitcher`; the library is keyless OSM-derived only. |
-| `layer-panel` | Via `map.controls.layerList` in the map chrome cluster — not a docked panel, because a docked side panel would push the silhouette toward map+side-column, which §1.1 E forbids. |
+| `legend` | The standard cluster's Legend button (`G`), always on; interactive, and it is where the state vocabulary is named in words. |
+| `basemap` | The Basemap drawer of the standard map-controls cluster — always on, fixed top-right (zoom in · zoom out · home | layers · basemap · legend · full screen), configured by `mapControls` (no optional tools). Keyless catalog only; the theme pair is `osm` / `osm-dark`. The Layers / Basemap drawers are **resizable** (the library grip, 260–520 px by drag or arrow key, clamped to the boxed map; the dragged width is session state). `Esc` closes a popup first (the device popup and the outage-record window), then an open drawer, then the app's own steps. |
+| `layer-panel` | The Layers drawer of the standard map-controls cluster — not a docked panel, because a docked side panel would push the silhouette toward map+side-column, which §1.1 E forbids. |
 | `status-bar` | **Not used** — coordinates, zoom and scale are desk-analyst furniture; a wall board has no room for them and the header's as-of stamp is the only status this audience reads. |
 | `list` / `gallery` | **Not used** — its `renderItem` prop is a function a JSON `AppLayout` cannot carry; the priority list is a source-bound `table` instead (§2.1b). |
 | `sparkline` | **Not used standalone** — the `kpi` widget's own `sparkline` prop carries the same 24-hour shape inside the strip, where it belongs. |
@@ -836,7 +836,7 @@ geometry is EPSG:4326.
 | `tracts` — band classifier | **MEASURED.** Which of 2 / 5 / 10 miles applies to each tract | FFIEC (the CRA census flat file) | `https://www.ffiec.gov/hmda/census/2026/CensusFlatFile2026.zip` → `CensusFlatFile2026.csv`, fields 3, 4, 5, **10**, 15, 23 | state · county · tract · **urban/rural flag** · income level · population | Release dated **07/09/2026**; demography from 2020 Census DHC + 2016–2020 ACS 5-year; tracts from the 2020 Decennial | **T14** the download sits behind an **intermittent** Cloudflare challenge that fails as a silent HTTP 403 · **T15** the file is **not** one row per tract — 11 California counties carry a `999999` aggregate row and a naive sum over-counts by 176,883 people · **T16** the flag is `U`/`M`/`R` and **`M` means *mixed*, not *suburban*** — mapping it to the 5-mile band is an app-level assumption and is printed as one |
 | `counties` | Context and the header's region selector | US Census TIGERweb | `…/tigerWMS_ACS2022/MapServer/78` (`where=STATE='06'`) | `GEOID BASENAME` | "January 1, 2022 vintage" | Same CORS posture as the tract layer (T12) |
 | `reach-band` | **DERIVED.** The labelled straight-line band around each offline device | `@strata/processing` `buffer` | — | `DEVICE_ID BAND_MI BAND_BASIS` | Recomputed on the refresh cycle | `BAND_BASIS` is the literal string `"straight-line — not driven distance"`, and it is a *field*, so it reaches the popup, the legend and every export (B2) |
-| basemap | Ground | CARTO (OSM-derived, keyless) | `https://a.basemaps.cartocdn.com/dark_all/{level}/{col}/{row}.png` · `…/light_all/…` | — | Live | Keyless and OSM-derived, so it satisfies B6 in the template — but in a deployment it is served from the customer's own tile cache, because a bank's perimeter does not reach a CDN |
+| basemap | Ground | OpenStreetMap — catalog `osm` / `osm-dark` (`@strata/map-controls` basemaps, keyless, commercial-ok) | `https://tile.openstreetmap.org/{level}/{col}/{row}.png` (`osm-dark` = the same tiles, inverted) | — | Live | Keyless, so it satisfies B6 in the template — but in a deployment it is served from the customer's own tile cache, because a bank's perimeter does not reach a CDN |
 
 **The ATM ruling, stated rather than dodged.** §4 (T4) reconfirms that no public register of US bank ATMs
 exists: FDIC returns `{"total":0}` for every location record nationally whose service type mentions ATM,
@@ -856,6 +856,15 @@ population-weighted centres and the band classifier are all measured, all dated,
 §4.
 
 ---
+
+> **Data refresh, 2026-10-13.** The probes below are the 2026-08-20 research. The shipped app was rebuilt
+> today by re-running `app/build/build.mjs`. FDIC index **`locations_20261009090008`**: **5,539** offices,
+> **5,371** in the estate. Tracts now come from **`tigerWMS_Census2020/MapServer/6`** and counties from **`/82`**,
+> because `tigerWMS_ACS2022/MapServer/6` now serves the 2010 tract set (8,057 CA tracts) under its "January 1,
+> 2022 vintage" label. Census2020/6 carries exactly the 9,129 GEOIDs. The FFIEC flat file moved to
+> `https://www.ffiec.gov/sites/default/files/data/cra/flat-files/CensusFlatFile2026.zip` (the old path 301s there).
+> Beyond-band reach is unchanged (317 tracts / 1,149,470 people). Sole-access is **171 offices / 1,491,403
+> people**. Full before → after table: `app/README.md`, the 2026-10-13 data-refresh note.
 
 ## 4. Verify — the commands and their literal responses
 
@@ -1569,7 +1578,7 @@ US Census TIGERweb ACS2022 tracts `/6` and counties `/78` · US Census 2020 Cent
 California tracts (`CenPop2020_Mean_TR06.txt`) · FFIEC CRA census flat file, 2026 processing year ·
 US Census / OMB July 2023 CBSA delineation file (`list1_2023.xlsx`, used only for the §4.7 T18 sensitivity)
 · OpenStreetMap via Overpass (`amenity=atm`, California — probed and **disqualified as an estate**) ·
-CARTO Dark Matter and Positron basemap tiles (keyless, OSM-derived).
+OpenStreetMap basemap tiles (catalog `osm` / `osm-dark`, keyless).
 
 **Library references.** `recipes/COMPONENT-MANIFEST.md` (§2 layout nodes, §3 widgets, §4 connections, §5
 `layers.json`, §6 theme, §10 charter) · `strata/docs/guide/app-design.md` (silhouette families,

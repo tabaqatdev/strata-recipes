@@ -715,14 +715,14 @@ thing this app must never do is code one pathway as good and the other as bad.
     "--strata-motion-base": "160ms",
     "--strata-elevation-1": "0 1px 2px rgba(22,32,44,.08)"
   },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "osm", "dark": "osm-dark" }
 }
 ```
 
 - **`mode: "light"`, deliberately.** This app's output is screenshotted into disclosure drafts and read
   beside printed standards; a light instrument survives that trip. Dark stays first-class through
   `theme-switch`, whose `initial` is set to `"light"` so the two agree at load, and the basemap follows
-  (Positron ↔ Dark Matter) so a light UI never sits on a dark basemap.
+  (OpenStreetMap `osm` ↔ `osm-dark`, the catalog pair) so a light UI never sits on a dark basemap.
 - **Data colours are identical in both modes.** The cell ramp is the shipped 5-class
   `SEQUENTIAL.viridis` — `#440154 · #3b528b · #21918c · #5ec962 · #fde725` — chosen because it is
   perceptually uniform, colour-blind safe, and carries no good/bad reading. **Both sides of the divider use
@@ -820,8 +820,13 @@ connection needed. `filterChange → setUrlParam` is the named fallback if `shar
 that the `views` `mapState` applied.
 
 **Keyboard.** `←`/`→` step the horizon (the signature dimension) · `L` layers · `B` basemap · `G` legend ·
-`F` fit · `Esc` unwinds one thing at a time — clear the legend class first, only then release the selected
-asset. The divider is draggable **and** arrow-key operable, and the rail panel's grip takes `←`/`→` with
+`F` fit · `Esc` unwinds one thing at a time — one popup layer per press (`@strata/map-controls` 1.0.3: the export
+sheet or the splash first, then the map popup on the next press), then an open Layers / Basemap drawer, then the app's own steps: clear the legend class first, only then
+release the selected asset. The map chrome is the standard map-controls cluster, always on and fixed
+top-right (zoom in · zoom out · home | layers · basemap · legend · full screen), mounted once with pane B as
+its secondary map — one `setStyle` per pane on a basemap change, and the layer list's order and
+transparency written to both panes; its drawers are **resizable** (the library grip, 260–520 px by drag or
+arrow key; the dragged width is session state). The divider is draggable **and** arrow-key operable, and the rail panel's grip takes `←`/`→` with
 `Shift` for a bigger step.
 
 ### 2.7 Capability sweep — every major capability, used or refused with a reason
@@ -863,7 +868,7 @@ asset. The divider is draggable **and** arrow-key operable, and the rail panel's
 | **Atlas / report** | **Not used** — an atlas is one page per feature and this app's unit is the portfolio; a feature report would be a per-asset verdict, which this app refuses to issue. |
 | **Arcade (`valueExpression`)** | **Not used in the renderer.** The class of a cell is a precomputed field with a recorded break set; deriving it in Arcade at draw time would put the classification somewhere the export cannot cite. |
 | **Structured theme (roles, type scale, motion, states)** | Fully used — §2.4, one `primary` hex, `fonts.scale: "spacious"`, motion tokens, and the injected state stylesheet for hover/active/focus. |
-| **`theme.basemap` follow** | `follow: true`, Positron ↔ Dark Matter, so flipping the theme never leaves a light UI on a dark basemap. |
+| **`theme.basemap` follow** | `follow: true`, `osm` ↔ `osm-dark` (the catalog's keyless pair; the cells are drawn at 0.92 opacity, so a quieter ground would change nothing), so flipping the theme never leaves a light UI on a dark basemap. |
 | **`refreshIntervalSeconds` / `timer → refresh`** | **Not used, deliberately.** Scenario vintages move on a multi-year cycle; a refresh timer on this data would imply a freshness that does not exist. The app states its vintage instead. |
 | **Editing / `applyEdits` / write-back** | **Not used and out of scope** — analytics only until the auth/editing release. There is no writable authenticated ESRI backend named in this recipe, so there is no write path to degrade from. |
 | **i18n / bilingual** | **Deliberately not used: English-only product decision.** No `lang-switch`, no Arabic locale, no RTL mirroring, no bilingual aliases or labels. LTR throughout. |
@@ -1734,7 +1739,7 @@ toggle — that is a different product.
 
 15. `/new-app` with the §2.1 silhouette and the §2.4 `ThemeSpec`; `theme-switch` `initial: "light"`.
 16. `/create-map` writing `layers.json` with `cells-a`, `cells-b`, `assets`, `trajectory-series`
-    (`visibility: false`), EPSG:4326, keyless OSM/CARTO basemap, `theme.basemap.follow: true`.
+    (`visibility: false`), EPSG:4326, keyless catalog basemap `osm` (pair `osm-dark`), `theme.basemap.follow: true`.
 17. `/symbology` on `cells-a` and `cells-b` — **the same `classBreaks` renderer object on both**, authored
     once and referenced twice so they cannot drift. `/symbology` on `assets` — `esriSMSCircle` (never
     `esriSMSPath`), with the **movement ring** as a second class driven by `class_a <> class_b`.

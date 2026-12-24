@@ -891,8 +891,8 @@ buys each surface a single, unambiguous filter, and it costs a few hundred kilob
             "children": [
               { "kind": "widget", "widget": { "id": "the-map", "type": "map",
                   "props": { "config": { "$ref": "layers.json" },
-                    "controls": { "navigation": true, "layerList": true, "basemapSwitcher": true,
-                      "legend": true, "scale": true, "cluster": true, "position": "top-right" } } } },
+                    "mapControls": { "scale": true,
+                      "basemap": { "theme": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" } } } } } },
               { "kind": "card", "style": { "position": "absolute", "left": "12px", "bottom": "12px", "maxWidth": "300px" },
                 "children": [
                   { "kind": "widget", "widget": { "id": "reading-note", "type": "text", "props": { "as": "p",
@@ -948,7 +948,7 @@ page glows, pulses or implies liveness — every number is a filing for a stated
     "--strata-elevation-1": "0 1px 2px rgba(0,0,0,.08)",
     "--strata-elevation-2": "0 2px 6px rgba(0,0,0,.10)"
   },
-  "basemap":   { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap":   { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" }
 }
 ```
 
@@ -1036,7 +1036,7 @@ pinned detail with **no connection at all** — and why the release gesture work
 
 | Capability | Where this design uses it — or why not |
 |---|---|
-| `map` widget + `layers.json` | The catchment surface. Four operational layers (§3), house chrome, keyless CARTO/OSM basemap, EPSG:4326. |
+| `map` widget + `layers.json` | The catchment surface. Four operational layers (§3), the standard map controls (`mapControls`: the fixed cluster zoom · home | layers · basemap · legend · full screen, with resizable Layers / Basemap drawers), the keyless faint-shading basemap pair VersaTiles Gray / Gray Dark (`vt-gray` / `vt-gray-dark`, a `VectorTileLayer` + `styleUrl`), EPSG:4326. |
 | `kpi` (+ `stat`) | Twelve ledger numbers, all `stat`-computed live from the bound source so they cannot drift from the filter. `kpi-density` is a `kpi` carrying the literal string **"no estimate"** — the empty lane, rendered as a value rather than omitted. |
 | `kpi.sparkline` / `sparkline` widget | **Not used.** `sparkline` takes a static `number[]`, so it cannot follow the selected facility; and a trend line would imply a series this app does not have — the cost report is one filed year and the origin file is one calendar year. |
 | `gauge` (+ `stat`) | Occupancy, the one ratio on the page, with thresholds at 55/85. Source-bound so it moves with the facility. |
@@ -1046,7 +1046,7 @@ pinned detail with **no connection at all** — and why the release gesture work
 | `carto` | The facility chooser: one `category` widget on `LEDGER_KEY`, `limit: 40`, emitting the `categorySelect` that is this application's signature gesture. |
 | `chart` | **Deliberately not used.** The origin distribution is the ZIP list itself, sorted by measured cases. A second, clickable rendering of the same distribution could only be wired two ways, and both are wrong here: `categorySelect → filter` on `origins` would replace the facility clause, and `categorySelect → viewInTable` emits a `featureSelect` with no `oids`, which is a release (§2.5). One distribution, one surface, one gesture. |
 | `stacked-bar` | **Not used.** It takes a static `series` prop and cannot follow the selected facility, so the held / outbound split is two source-bound `kpi`s instead — which also lets each carry its own caption. |
-| `legend` (interactive) | `map.controls.legend` — the class list with live counts. Its `categorySelect` is **not** wired to a filter, for the `setDefinition` reason above; it is read as the key to the five classes, which is the honest job here. |
+| `legend` (interactive) | the map's legend (the standard cluster's Legend button, `G`) — the class list with live counts. Its `categorySelect` is **not** wired to a filter, for the `setDefinition` reason above; it is read as the key to the five classes, which is the honest job here. |
 | `layer-panel`, `basemap` widgets | **Not used as separate widgets** — the house map chrome already puts layers and basemap *on the map*, and a reader should not travel to a page header to change what the map shows. |
 | `data-actions` | The export menu in the header, and quick actions on the current selection. |
 | `text` | The persistent notice bar, the reading-in-force card, the provenance footer, and a caption under every group of numbers. This app has more prose than most, on purpose: an uncaptioned number here is a defect. |
@@ -1135,7 +1135,7 @@ published twice so each surface owns exactly one filter — §2.3), `origins` an
 | 1 | **The spine and the capability column** — what the site is licensed to do | `facilities`, `hospitals_context` | California Department of Health Care Access and Information (HCAI) | `https://services5.arcgis.com/fMBfBrOnc6OOzh7V/arcgis/rest/services/Current_Healthcare_Facility_Listing/FeatureServer/0` (`outSR=4326`) | `OSHPD_ID`, `FACILITY_NAME`, `LICENSE_NUM`, `FACILITY_LEVEL_DESC`, `LICENSE_TYPE_DESC`, `LICENSE_CATEGORY_DESC`, `ER_SERVICE_LEVEL_DESC`, `TOTAL_NUMBER_BEDS`, `FACILITY_STATUS_DESC`, `DBA_ADDRESS1`, `DBA_CITY`, `DBA_ZIP_CODE`, `COUNTY_NAME`, `LATITUDE`, `LONGITUDE` | current listing, re-read **2026-08-25**; 10,961 rows, of which **458** are `LICENSE_CATEGORY_DESC = 'General Acute Care Hospital'` | **T1** `objectIdFieldName` is `None`; the real OID is `ObjectId`, derived from `esriFieldTypeOID`. **T2** the ids channel returns what you asked for while the feature channel returns `maxRecordCount` **1000** — page on features, and `exceededTransferLimit` is `True` on both so it cannot tell them apart. **T3** never hard-code `/0` on an HCAI service. **T4** `COUNTY_NAME` is **bare** (`Trinity`), while every California tract layer says `Trinity County`. **T13** `ER_SERVICE_LEVEL_DESC` is `Not Applicable` on **10,503 of 10,961** rows and `TOTAL_NUMBER_BEDS` is null on **9,052** — capability is a hospital-only attribute and must read *not applicable to this facility type*, never `0`. **T22** four facility names are shared by two facilities and seventeen contain an apostrophe, so the app keys on a built `LEDGER_KEY`, not on the name. Geometry is served **wkid 3857**; request `outSR=4326`. |
 | 2 | **The identification enrichment and the NPI crosswalk** | *(build-time join, no layer)* | HCAI republication of the CDPH facility register | `https://services5.arcgis.com/fMBfBrOnc6OOzh7V/arcgis/rest/services/CDPH_healthcare_facility_locations/FeatureServer/0` | `NPI`, `OSHPD_ID`, `FACID`, `TRAUMA_CTR`, `CRITICAL_ACCESS_HOSPITAL` | **2021 licence snapshot** — the newest `LICENSE_EXPIRATION_DATE` in the layer is **2021-11-15** | **T5 — the fossil.** This layer is a 2021 licence snapshot and its `BIRTHING_FACILITY_FLAG` is **never rendered**, in any form: it is a facility-level licence fact from 2021, not a service-line status, and 56 California maternity units have closed since 2012. Trauma and critical-access flags are shown **for identification only**, labelled with their 2021 vintage. **T1** applies again (`ObjectId`). NPI is present on **7,083 of 11,309** rows, and **1,950** of those carry no `OSHPD_ID`. |
 | 3 | **The CCN crosswalk** — the key that lets a federal filing reach a California facility | *(build-time join, no layer)* | Centers for Medicare & Medicaid Services | `https://data.cms.gov/data-api/v1/dataset/f6f6505c-e8b0-4d57-b258-e2b94133aaf2/data` (`filter[a][path]=STATE`) | `CCN`, `NPI`, `ORGANIZATION NAME`, `DOING BUSINESS AS NAME`, `ADDRESS LINE 1`, `CITY`, `STATE`, `ZIP CODE`, `PRACTICE LOCATION TYPE`, `MULTIPLE NPI FLAG` | monthly (`R/P1M`); this release **2026-08-17**, 9,161 rows nationally, **553** in California. Public domain | **T8 — the trap that decides whether this application works at all.** This file stores the CCN **without its leading zero** — `50002`, five characters — while the origin file stores it **zero-padded** — `050002`, six. **399 of 552** California rows are five characters. A naive equality join resolves **13 of 442** facilities; zero-padding both sides resolves **287**. The failure is silent and looks exactly like sparse federal coverage. **T9** the field names contain **spaces**, and **NPI is not unique to a CCN** (553 CCNs → 523 NPIs): a hospital with a psychiatric and a rehabilitation unit files three CCNs under one NPI. |
-| 4 | **The utilisation column** — what the facility reported doing | `facilities`, `hospitals_context` (attributes) | Centers for Medicare & Medicaid Services, hospital annual cost report (HCRIS) | `https://data.cms.gov/data-api/v1/dataset/44060663-47d8-4ced-a115-b53b4c270acb/data` (`filter[a][path]=State Code`) | `Provider CCN`, `Fiscal Year Begin Date`, `Fiscal Year End Date`, `Number of Beds`, `Total Bed Days Available`, `Total Days (V + XVIII + XIX + Unknown)`, `Total Discharges (V + XVIII + XIX + Unknown)`, `FTE - Employees on Payroll`, `CCN Facility Type` | **FY2023 final release**, published **2026-01-08**; temporal 2011–2023, annual. 6,103 rows nationally, **407** in California. Public domain | **T11 — the period is not a year.** Filed fiscal periods in this release run from **37 to 397 days** and **12 of 407** California filings are shorter than 360, so occupancy **must** be `Total Days ÷ Total Bed Days Available` and never `beds × 365`. **T12** **two** California CCNs file **twice** in one release; **nine** rows carry a blank `Total Bed Days Available` (rendered *not reported*, never `0`); and **three** filings report **more patient days than bed-days available** — a published occupancy above 100 %, shown **as filed with a flag** and never clamped. Every value arrives as a **string**. |
+| 4 | **The utilisation column** — what the facility reported doing | `facilities`, `hospitals_context` (attributes) | Centers for Medicare & Medicaid Services, hospital annual cost report (HCRIS) | `https://data.cms.gov/data-api/v1/dataset/44060663-47d8-4ced-a115-b53b4c270acb/data` (`filter[a][path]=State Code`) | `Provider CCN`, `Fiscal Year Begin Date`, `Fiscal Year End Date`, `Number of Beds`, `Total Bed Days Available`, `Total Days (V + XVIII + XIX + Unknown)`, `Total Discharges (V + XVIII + XIX + Unknown)`, `FTE - Employees on Payroll`, `CCN Facility Type` | **FY2023 final release**, published **2026-01-08**; temporal 2011–2023, annual. 6,103 rows nationally, **407** in California. Public domain. **Since 2026-10-13 the same id serves the 2024 release** (modified 2026-10-05; 6,109 rows nationally, **413** in California; 15 California filings under 360 days; 4 above 100 % occupancy) — the app is rebuilt from it | **T11 — the period is not a year.** Filed fiscal periods in this release run from **37 to 397 days** and **12 of 407** California filings are shorter than 360, so occupancy **must** be `Total Days ÷ Total Bed Days Available` and never `beds × 365`. **T12** **two** California CCNs file **twice** in one release; **nine** rows carry a blank `Total Bed Days Available` (rendered *not reported*, never `0`); and **three** filings report **more patient days than bed-days available** — a published occupancy above 100 %, shown **as filed with a flag** and never clamped. Every value arrives as a **string**. |
 | 5 | **The origin column and the outbound share** — which places depend on it, and how much goes elsewhere | `origins` (attributes), `facilities` (aggregates) | Centers for Medicare & Medicaid Services, Hospital Service Area | `https://data.cms.gov/data-api/v1/dataset/8708ca8b-8636-44ed-8303-724cbfaf78ad/data` | `MEDICARE_PROV_NUM`, `ZIP_CD_OF_RESIDENCE`, `TOTAL_CASES`, `TOTAL_DAYS_OF_CARE`, `TOTAL_CHARGES` | **calendar year 2025**, published **2026-07-06**, annual (`R/P1Y`); *"Medicare inpatient hospital fee-for-service and Medicare Advantage claims … summarized by hospital provider number and the ZIP code of the Medicare beneficiary."* 1,175,708 rows nationally, **110,295** on California provider numbers. Public domain | **T6 — suppression is a literal asterisk in a string column.** A withheld cell is `"*"`, not null and not zero, and **87.8 %** of California cells are withheld (96,880 of 110,295). Any numeric cast drops them silently, and any pipeline that treats a non-numeric as zero publishes a disclosure defect. **T7** `ZIP_CD_OF_RESIDENCE` is an **empty string** on 156 California rows — an unknown-origin bucket that must be counted, not dropped. **T18** 314 of 1,801 distinct origin ZIPs do not resolve to a California ZCTA. **And the reading that follows from all three:** every share this app prints is a share of **measured** demand, the withheld tail belongs to neither share, and the denominator is a floor. |
 | 6 | **The cell geometry** — the shape a catchment is drawn from | `origins` (geometry) | US Census Bureau, TIGERweb | `https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2023/MapServer/2` | `GEOID`, `ZCTA5`, `INTPTLAT`, `INTPTLON`, `AREALAND` | *"ZIP Code Tabulation Areas; 2020 Census — January 1, 2020 vintage"*, read 2026-08-25. **1,802** California areas. Public domain | **T16 — the WAF answers a bulk pull with HTTP 200 and an HTML body.** `resultRecordCount` ≥ 500 with geometry returns **`<html><head><title>Request Rejected</title>`** under a **200**; the identical query with **`geometryPrecision=5`** succeeds. Parse before you trust the status. **T17** the layer carries **no state field** — California is the string range `GEOID >= '90001' AND GEOID <= '96162'`, and `LIKE '9%'` pulls in Oregon, Washington, Hawaii and the military prefixes. **T1 again:** `objectIdField` is null in the layer document while the query response names `OBJECTID`. And **a ZCTA is not a ZIP code** — it is an areal approximation built from census blocks, while a USPS ZIP is a delivery route; the app labels the cell *"ZIP Code Tabulation Area"* on screen. |
 | 7 | **The frame** | `counties` | California Department of Finance, via the state geoportal | `https://services.gis.ca.gov/arcgis/rest/services/Boundaries/CA_Counties/FeatureServer/0` | `COUNTY_NAME`, `OBJECTID` | 58 counties, `copyrightText` *"CA Department of Finance"* | **T21** this host **answers the GET but fails the CORS preflight with 403**, so it serves simple GETs only — which is moot here because the frame is ingested at build time, and is recorded so a later recipe does not discover it at runtime. |
@@ -1904,7 +1904,7 @@ arithmetic over published figures, and §4.10 is the assertion set the build mus
 15. **Author `layers.json`** with `facilities` carrying an **opening `definitionExpression`** of one
     facility, so the app opens on a filled ledger and a drawn catchment rather than on an empty frame —
     the ship checklist's "opens on a view where its own signature is visible", confirmed by screenshot.
-    Basemap keyless CARTO Positron, EPSG:4326.
+    Basemap keyless VersaTiles Gray (`vt-gray`, a `VectorTileLayer` with its catalog `styleUrl`), EPSG:4326.
 16. **Compose the `AppLayout`** exactly as §2.3, wire the nine `connections` of §2.5, apply the `ThemeSpec`
     of §2.4 with `theme-switch` `initial` matching `theme.mode`.
 17. **Wire the export.** `@strata/export` `exportPDF` for the composed ledger sheet — it **must** carry the
@@ -1963,8 +1963,11 @@ for it.
     ingested (§5 step 4).
 
 **Chrome, theme and accessibility**
-17. One control cluster on the map (zoom · fit · layers · basemap · legend), one drawer at a time, and
-    MapLibre's own zoom suppressed. The basemap drawer ticks the basemap actually in force.
+17. One control cluster on the map — the standard `@strata/map-controls` set (zoom in · zoom out · home |
+    layers · basemap · legend · full screen) — one drawer at a time, resizable from its edge grip by pointer
+    and keyboard (the library's 260–520 px range), and MapLibre's own zoom suppressed. The basemap drawer
+    ticks the basemap actually in force. `Esc` closes one thing at a time: an open **popup** first, then an
+    open drawer, then the app's own steps (menu → isolate → hidden classes → selection → home → scope).
 18. Flipping to dark swaps the basemap to its pair; the authored basemap survives first paint; the
     `theme-switch` `initial` matches `theme.mode`.
 19. Every informational text state measures **≥ 4.5:1 in both modes** (§2.4, recomputed by the suite, not
@@ -2089,6 +2092,10 @@ for it.
 - **CMS Hospital Provider Cost Report** —
   `https://data.cms.gov/data-api/v1/dataset/44060663-47d8-4ced-a115-b53b4c270acb/data` · 6,103 rows
   nationally / 407 California, **FY2023 final**, published **2026-01-08**, annual. Public domain.
+  **2026-10-13 data refresh:** the same dataset id now serves the **2024 release** (data.cms.gov
+  `data.json`: *Hospital Provider Cost Report : 2024*, temporal 2024-01-01 → 2024-12-31, modified
+  **2026-10-05**) — **6,109** rows nationally / **413** California. The app was rebuilt from it; see the app
+  README's data-refresh note.
 - **CMS Hospital Service Area** —
   `https://data.cms.gov/data-api/v1/dataset/8708ca8b-8636-44ed-8303-724cbfaf78ad/data` · 1,175,708 rows
   nationally / 110,295 on California provider numbers, **calendar year 2025**, published **2026-07-06**,
@@ -2147,3 +2154,24 @@ for it.
   against an observed catchment with an outbound share; what exists is a substantial methods literature on
   defining geographic health-care markets (plurality assignment, localisation indices, ZIP-cluster
   construction), candid that the choice of market definition changes every downstream answer.
+
+
+> **Basemap set — superseded 2026-09-01.** Every reference above to a CARTO raster basemap has been
+> rewritten to the keyless **OpenFreeMap** vector pair. CARTO's raster CDN is no longer keyless: it
+> answers HTTP 200 with real map content and composites *"API KEY REQUIRED · carto.com/basemaps/apikey"*
+> across every tile, so a guard checking status code, host or the absence of a `key=` parameter passes
+> while the map is visibly branded. `tile.openstreetmap.org` fails the same way with a fixed
+> *"418 · Access blocked"* image. Only a screenshot caught either. The pair is now
+> `tiles.openfreemap.org/styles/{positron,dark}` — keyless end to end, style JSON, vector tiles,
+> glyphs and sprite alike — with Versatiles Eclipse, OpenFreeMap Liberty and OpenTopoMap offered
+> alongside. A vector basemap is authored as a genuine ESRI `VectorTileLayer` with a `styleUrl`;
+> only the raster entry keeps `templateUrl` and its `{level}/{col}/{row}` tokens. The suites assert
+> **behaviour**, not the URL: two different tiles must differ in bytes, and a style must parse with
+> every host it delegates to keyless too. See `strata/docs/troubleshooting.md` §5.
+
+> **Basemap set — superseded again 2026-10-13.** OpenFreeMap is no longer offered: the shared basemap
+> catalog (`@strata/map-controls`) removed and deny-lists it, and its old ids resolve to survivors
+> (`ofm-positron` → `vt-gray`). The pair is now the catalog's **faint-shading pair**, VersaTiles
+> **Gray / Gray Dark** (`vt-gray` / `vt-gray-dark`, keyless and `commercial-ok`), chosen over the
+> catalog default OpenStreetMap / OpenStreetMap Dark by screenshot: the 110/255 class fills and the
+> dashed withheld cells read on the quiet grey ground and sank into the busy OSM raster in both themes.

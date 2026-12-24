@@ -74,8 +74,9 @@ extent in these files came out of a real response.
 
 ## The catalog
 
-**38 recipes, in 15 of the 16 published categories.** Every recipe here is researched, data-verified, and
-has been built into a working application at least once.
+**67 recipes: 66 in 15 of the 16 published categories, plus 1 for Saudi Arabia.** Every recipe here is
+researched and data-verified. Most have been built into a working application at least once; the 12 marked
+**†** have not been built yet.
 
 Categories — and the order they appear in below — follow the published catalog at
 **[tabaqat.net/solutions](https://tabaqat.net/solutions)**. Every category listed there has a section
@@ -92,11 +93,13 @@ here, including the ones still empty, so you can see what is landing next.
 | [`avl-tracker`](emergency-management-and-response/avl-tracker/) | Where is every unit, what is its status, and which one is nearest to this incident? |
 | [`disaster-data-exchange`](emergency-management-and-response/disaster-data-exchange/) | **The Compact** — agencies register data-sharing packages in blue skies, so sharing is instant when it matters. |
 
-### Geodata Management · 1
+### Geodata Management · 3
 
 | Recipe | What it answers |
 |---|---|
 | [`atlas-open-data-hub`](geodata-management/atlas-open-data-hub/) | **Geo Atlas** — one open-data atlas product serving many catalogs from a single build. |
+| [`enterprise-layer-registry`](geodata-management/enterprise-layer-registry/) † | Across the whole ArcGIS estate: what layers exist, is each host reachable today, which layers are stale, and which are near-duplicates? |
+| [`metadata-and-alias-governance`](geodata-management/metadata-and-alias-governance/) † | For layers about to be shared or submitted: which metadata is present, empty or absent, and what must be fixed before each one goes out? |
 
 ### Financial Services · 11
 
@@ -114,23 +117,34 @@ here, including the ones still empty, so you can see what is landing next.
 | [`fraud-aml-geo-dashboard`](financial-services/fraud-aml-geo-dashboard/) | **The Rate Queue** — which alert do I work next, and is this cluster a rate against exposure or just a population map? |
 | [`financial-inclusion-coverage`](financial-services/financial-inclusion-coverage/) | How many people fall outside the coverage standard — and how much of that number is the standard's own definition? |
 
-### Real Estate · 1
+### Real Estate · 8
 
 | Recipe | What it answers |
 |---|---|
 | [`site-selection`](real-estate/site-selection/) | **The Swing Slate** — which site leads, what its score is made of, and how far your assumptions must move before another wins. |
+| [`development-pipeline-tracker`](real-estate/development-pipeline-tracker/) | How long does a project really take from entitlement to permit to completion — and how many never make it? |
+| [`land-bank-and-acquisition-screening`](real-estate/land-bank-and-acquisition-screening/) | Which deal-killing constraints are present on this land, which can be cleared, and which can no public record answer? |
+| [`portfolio-and-asset-register`](real-estate/portfolio-and-asset-register/) | Across everything owned **and leased**, what reaches a lease or tenure event inside the planning horizon? |
+| [`property-hazard-exposure`](real-estate/property-hazard-exposure/) | Which buildings carry a retrofit duty that is already law — and what has that duty cost owners who have already met it? |
+| [`tenant-mix-and-catchment`](real-estate/tenant-mix-and-catchment/) | Which retail category is present in most centres like this one and absent here — and what in the trade area supports it? |
+| [`transaction-and-market-activity`](real-estate/transaction-and-market-activity/) | How much recorded transaction evidence exists to price this kind of property on — and where does it run out? |
+| [`valuation-and-taxation-base-map`](real-estate/valuation-and-taxation-base-map/) | How much of an assessed value is explained by what the parcel is — and how much by when it last changed hands? |
 
-### Utilities · 1
+### Utilities · 3
 
 | Recipe | What it answers |
 |---|---|
 | [`network-operations`](utilities/network-operations/) | A shared, keyless network picture — grid posture, customers out, active PSPS, peak wind. |
+| [`service-line-inventory-portal`](utilities/service-line-inventory-portal/) | Which water systems will lose the right to post a non-lead statement on 1 November 2027, and how many lines stand in the way? |
+| [`wildfire-risk-and-psps-exposure`](utilities/wildfire-risk-and-psps-exposure/) | Which high fire-threat circuits were de-energized more than once last season, and how many customers sat on them? |
 
-### Transportation · 1
+### Transportation · 3
 
 | Recipe | What it answers |
 |---|---|
 | [`airports-aviation`](transportation/airports-aviation/) | **The Altimeter** — every ceiling that governs this spot, which one bites first, and by how many feet. |
+| [`fleet-and-route-coverage`](transportation/fleet-and-route-coverage/) † | Which service blocks had no pass or too few, and in which city is service thinnest? |
+| [`logistics-and-last-mile-coverage`](transportation/logistics-and-last-mile-coverage/) † | Which ZIPs fall inside the delivery promise when reach is measured on the road — and which only on a straight-line ring? |
 
 ### Health · 9
 
@@ -146,41 +160,54 @@ here, including the ones still empty, so you can see what is landing next.
 | [`humanitarian-response-map`](health/humanitarian-response-map/) | Which sector × place cells carry counted people in need and no reporting operational presence — and how many people are in them? |
 | [`mission-impact-map`](health/mission-impact-map/) | Where this organisation worked last year, did the published measures move differently than where it did not? |
 
-### Environment · 1
+### Environment · 3
 
 | Recipe | What it answers |
 |---|---|
 | [`agriculture-land-use`](environment/agriculture-land-use/) | **The Ledger** — acre by acre, class by class, what this farmland became between two survey cycles. |
+| [`esg-reporting-map`](environment/esg-reporting-map/) † | For each location-based figure in a sustainability statement: which sites make it, which layers were checked, and can the assurer re-perform it? |
+| [`nature-interface-screening`](environment/nature-interface-screening/) † | Which of TNFD's five sensitive-location criteria does each site or supplier meet, and on which layer? |
 
-### Education · 1
+### Education · 3
 
 | Recipe | What it answers |
 |---|---|
 | [`campus-operations`](education/campus-operations/) | **The Standards Rack** — buildings, assets, space and safety on one campus map, measured against the lines somebody else drew. |
+| [`enrolment-and-demand-forecast`](education/enrolment-and-demand-forecast/) † | Which districts are gaining or losing pupils in the grade band I serve? |
+| [`school-siting-and-catchment`](education/school-siting-and-catchment/) † | How many children live around each candidate site, and how many seats do nearby schools already hold? |
 
-### Industry · 1
+### Industry · 3
 
 | Recipe | What it answers |
 |---|---|
 | [`mining-and-concession-compliance`](industry/mining-and-concession-compliance/) | **The Rule Cascade** — may this mine lawfully sell to a public agency, and what can the public record *not* show? |
+| [`plant-and-warehouse-siting`](industry/plant-and-warehouse-siting/) † | How much of this site can hold a truck loading bay at the distance California's law sets from sensitive receptors? |
+| [`supply-chain-and-distribution-map`](industry/supply-chain-and-distribution-map/) † | If a node closes, merges or opens, how many demand points and households fall outside the service band? |
 
-### Marketing · 1
+### Marketing · 3
 
 | Recipe | What it answers |
 |---|---|
 | [`catchment-and-market-share-analyzer`](marketing/catchment-and-market-share-analyzer/) | How much of this share number is the market, and how much is our own choice of denominator? |
+| [`competitor-and-whitespace-map`](marketing/competitor-and-whitespace-map/) | Which pockets of households lie beyond the reach of every competing outlet — and stay so in a second, independent register? |
+| [`sales-territory-design`](marketing/sales-territory-design/) | How far out of balance are the current territories, and which ZIP moves fix that with the least disruption? |
 
-### Energy · 1
+### Energy · 4
 
 | Recipe | What it answers |
 |---|---|
 | [`pipeline-integrity-evidence-pack`](energy/pipeline-integrity-evidence-pack/) | **The Alignment Strip** — milepost by milepost: what can be proved today, and which record only the operator holds. |
+| [`interconnection-and-der-siting`](energy/interconnection-and-der-siting/) | For each shortlisted site, which nearby feeder segments publish enough hosting capacity for the project — and which sites have none? |
+| [`renewables-siting-and-yield`](energy/renewables-siting-and-yield/) | How strong is the solar or wind resource at each site, how does the State's planning screen class the land, and how far is transmission? |
+| [`right-of-way-and-encroachment`](energy/right-of-way-and-encroachment/) | How many published structures stand within 50 ft and 660 ft of the line, mile by mile, and where has the ground changed since? |
 
-### Telecom · 1
+### Telecom · 3
 
 | Recipe | What it answers |
 |---|---|
 | [`underserved-gap-and-take-rate`](telecom/underserved-gap-and-take-rate/) | Which gap is this — the one nobody *can* buy from, or the one nobody *does* buy from? |
+| [`grant-application-map-pack`](telecom/grant-application-map-pack/) | Is the project area we drew fundable on the programme's own map — and which maps and tables must the application attach? |
+| [`tower-and-wireless-coverage-viewer`](telecom/tower-and-wireless-coverage-viewer/) | Which cells hold unserved locations that no fixed-wireless provider claims, and how far is each from a registered structure? |
 
 ### Local Government · 1
 
@@ -188,11 +215,21 @@ here, including the ones still empty, so you can see what is landing next.
 |---|---|
 | [`public-information-map`](local-government/public-information-map/) | *There's a crew outside with a saw — what is it, how long will it be there, and can I still act on it?* |
 
-### Hydrology · 1
+### Hydrology · 3
 
 | Recipe | What it answers |
 |---|---|
 | [`watershed-and-water-resources-portal`](hydrology/watershed-and-water-resources-portal/) | The question every water figure hides: *is this measured, or is it modelled?* |
+| [`coastal-hazard-and-inundation`](hydrology/coastal-hazard-and-inundation/) † | In what order do coastal assets go under, and at which published sea-level-rise step? |
+| [`flood-hazard-map-portal`](hydrology/flood-hazard-map-portal/) † | Which published flood maps govern each site today, and as of which dates? |
+
+### Saudi Arabia · 1
+
+*A country section, in addition to the published categories.*
+
+| Recipe | What it answers |
+|---|---|
+| [`saudi-market-data-explorer`](saudi-arabia/saudi-market-data-explorer/) | For any district in Saudi Arabia: who lives there, what is mapped, what property sells for — and how does it compare with another? |
 
 ### GeoAI · 0
 

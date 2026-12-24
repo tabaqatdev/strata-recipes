@@ -671,7 +671,7 @@ would remount it on every navigation, and requirement 2 of the silhouette would 
             "content": { "kind": "column", "gap": 8, "children": [
               { "kind": "widget", "widget": { "id": "map-evidence", "type": "map",
                   "props": { "config": "layers.json",
-                             "controls": { "navigation": true, "legend": true, "layerList": true, "basemapSwitcher": true, "scale": true } } } },
+                             "mapControls": { "scale": true } } } },
               { "kind": "widget", "widget": { "id": "flt-exposure", "type": "filter",
                   "props": { "layerId": "nri-tracts",
                              "fields": [ { "name": "COUNTY", "label": "County" },
@@ -811,7 +811,7 @@ the author has to decide about.
     "--strata-elevation-1": "0 1px 2px rgba(20,22,26,.10)",
     "--strata-motion-base": "140ms"
   },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "osm", "dark": "osm-dark" }
 }
 ```
 
@@ -909,7 +909,7 @@ downstream of the add is declarative**, which is where it matters.
 | **`splash`** | Three lines telling a first-time author what the tray is for. |
 | **`header` / `footer` (app-shell)** | Header carries the compose actions; footer carries the draft notice so it cannot scroll away. |
 | **Structured `ThemeSpec` (roles, type scale, motion, states)** | §2.4, both modes measured. |
-| **Theme-follows-basemap** | On, paired `carto-positron` / `carto-dark-gl`; both keyless OSM-derived, which the on-prem boundary requires. |
+| **Theme-follows-basemap** | On, paired `osm` / `osm-dark` — the one keyless catalog's default theme pair (the same OpenStreetMap tiles, the dark one inverted), keyless, which the on-prem boundary requires. Retired ids (`carto-positron`, `carto-dark-gl`) resolve through the catalog's aliases; OpenFreeMap is no longer offered. The choropleth is opaque enough (fill 0.75) to read on the OSM ground, so the faint-shading pair (`vt-gray` / `vt-gray-dark`) is not used. |
 | **DataSource linking (`layerId` / `fromWidget`)** | Two ledger KPIs share `nri-tracts` and link with no connections; all four tray counters bind `fromWidget:"pack-tray"`. |
 | **Output data sources (`OutputRegistry`)** | The tray *is* an output publisher. Without this the counters would have to be hand-wired. |
 | **`materializeChart` / `materializeTable`** | The mechanism behind "store descriptors, not pictures": a tray item re-runs against the live service on open and on compose. |
@@ -917,7 +917,7 @@ downstream of the add is declarative**, which is where it matters.
 | **Atlas / map-series** | **Used, in shape.** `composeAtlasHtml`'s page-per-item structure is the pack's structure; the pack composer extends it with a claim and a provenance strip per page (§7 G1). |
 | **`share` widget** | **Not used.** A board pack is internal, and a share panel that mints a link invites exactly the confusion between an internal pack and a public SB 261 report that §1 forbids. Reproducibility is served by `setUrlParam` instead (connections 5, 10). |
 | **`legend` (interactive)** | On, as a map control. Its `categorySelect` filtering is a legitimate way to reach a figure. |
-| **`layer-panel` / `basemap` widgets** | Reached through the map's own chrome cluster rather than as separate docked panels — a second dock beside the tray would compete with it, and the tray must be the only panel. |
+| **`layer-panel` / `basemap` widgets** | Reached through the map's standard chrome cluster (zoom in · zoom out · home · layers · basemap · legend · full screen; `mapControls`, no tools) rather than as separate docked panels — a second dock beside the tray would compete with it, and the tray must be the only panel. The Layers / Basemap drawer is resizable (an edge grip, drag or arrow keys, 260–520 px; the dragged width is session state). `Esc` closes a popup first (a map popup, or the pack preview window), then the open drawer, then the app's own steps (legend isolate, hidden classes, selection). |
 | **`carto` panel** | **Deliberately not used.** Cross-filtering charts are another app's device (§2.8) and would turn an evidence surface into an analytics rail. |
 | **`swipe` widget** | **Deliberately not used.** A comparison divider belongs to the scenario-comparison product (§2.8). Two pathways here means **two figures in the tray**, each with its own strip. |
 | **`bookmarks`** | **Not used.** A bookmark saves a viewpoint; a tray item saves a viewpoint *plus* a filter, a source, a vintage and a claim. Bookmarks would be a weaker parallel tray. |
@@ -1841,7 +1841,7 @@ behaviour, not something to re-implement by hand.
 **Step 0 — scaffold.** `/new-app`, taking the §2.1 silhouette and the §2.4 theme. One page, `type:"fixed"`.
 
 **Step 1 — the map spec.** Write `layers.json` with the four operational layers from §3, **EPSG:4326**,
-OSM-derived basemap (`carto-positron`, paired to `carto-dark-gl` by the theme):
+OpenStreetMap basemap from the one keyless catalog (`osm`, paired to `osm-dark` by the theme):
 
 - `nri-tracts` → L1, **bound to a named release, not to a dataset**. FEMA serves four live census-tract
   releases whose California expected-annual-loss totals are **4.34× apart** (§4 T22), and the one this app

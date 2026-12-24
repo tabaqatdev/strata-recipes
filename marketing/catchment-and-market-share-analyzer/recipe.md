@@ -1,635 +1,1156 @@
 # Recipe — Catchment & Market-Share Analyzer (Marketing)
 
-A reproducible path to a **catchment and market-share** application on strata-core that answers the
-question every share figure hides: *"how much of this number is the market, and how much is our own
-choice of denominator?"* It unions the competing outlet registers into one layer with provenance, draws
-six defensible catchments (including a parameter-free proximity catchment computed on the real road
-network), and reports the share **as a fraction with a named denominator plus the spread of every other
-defensible reading** — then prices the fair-share gap against the client's own book.
+> **v2 rebuild.** §1 + §1.1 written MK.17 (2026-10-29), after v1 was archived (104 files / 4,141,822 B,
+> size-verified; see `VERSIONS.md`); §2–§8 written MK.18 (2026-11-01) with every source re-probed. The recipe
+> is self-contained: it builds with only `strata/`, `recipes/`, `WebMaps/`, `.claude/` and
+> `.private/data_sources/data_sources_*.md`. Market US-California (Long Beach–Torrance) · English only ·
+> read-only · house vanilla pattern · port 8132.
 
-> **Scope (honest).** An **analytics and serving layer over open registers plus the client's own sales
-> book** — not a system of record, not audited market measurement, not a forecast. **No Huff model is
-> run** (its attractiveness term would have to be invented). **No footfall**: every visit column in the
-> only open California POI extract dates to **19 Apr – 9 May 2020** and is quarantined. **No
-> leakage/surplus**: CDTFA taxable sales are 403-blocked server-side and are reported by permit-holder
-> city, not store location. **Dollar demand is a published multiplier** (BLS CEX), printed on screen with
-> its series id, never a measured local figure. **Penetration requires the client's book** — without it
-> the app reports *position* only, and says so. Deploy **on-prem behind the client's perimeter**; the
-> sales book never touches a cloud LLM.
+**Template:** `open-design` — "ratio-bench" (protected silhouette).
 
-Run the §5 prompt-script on a fresh strata-core project (or via `/new-app`). ESRI Web Map JSON is the map
-contract; register ingest is via `/convert` → `/publish` to Strata Serve (no per-feature editing —
-the app has **no write path at all**, so it runs identically on Strata and ArcGIS).
+**Published brief** (category "Marketing"): "Trade areas, penetration and share by area against
+competitors".
 
 ---
 
-## 0. Provenance
+## 1. Study — the business, the decision, the number only this app gives
 
-| | |
+### 1.0 The one business question
+
+*"For our stores in one market, what share do we hold under each defensible way of counting the
+competition and drawing the trade area — and how much of the gap between the figures is the denominator
+rather than the market — so the board pack carries one number with its derivation?"*
+
+In the buyer's words: *"Finance says 18 %, marketing says 30 % — which is right, and where are we losing the
+difference?"* The gap is rarely a data-quality problem. It is two people dividing by two different
+denominators, and neither writing the denominator down.
+
+### 1.1 The decision it drives, and who makes it
+
+**The decision:** *which share definition goes in the board pack, stated* — the competitor register (who
+counts), the category boundary (what we sell) and the trade-area method (where) — and, once the client's
+sales book is loaded, which stores' captured share is defended and which is conceded.
+
+**Who makes it:** the **head of marketing insights or VP of strategy** at a California multi-unit chain —
+grocery first, then quick-service restaurants and fuel/convenience — whose network is being reshaped:
+closures, infill openings, remodel-or-close reviews, or a franchise-development team asked for
+sales-transfer evidence. The finance planning analyst who challenges the share figure in the same meeting
+is the second reader; the derivation sheet is written for that challenge.
+
+**What it costs to get wrong:** a cited cost of a wrong share figure was not found. The proxies are the
+closure and opening programmes these chains are running now — each a decision taken on a share or
+trade-area reading — and the register swing in §1.5, measured on one box before any analysis runs.
+
+### 1.2 How the market does this today — benchmarks read 2026-10-29
+
+Each was opened and read on the date above unless marked [S] (search result only); quotes are the vendor's
+or author's own. Two (the Esri Huff explainer and the Overture places guide) were re-opened a second time
+and matched.
+
+| Product / source | How it frames trade area and share (as read) | Its denominator | Source (page date) |
+|---|---|---|---|
+| **Esri ArcGIS Business Analyst — data-driven and customer-derived trade areas** | Threshold rings, threshold drive times and customer-derived areas; the radii field sets "what percent of customers this area should encompass"; customer-derived trade areas are created "around stores based on the number of customers or volume attribute of each customer" (simple, amoeba, detailed, threshold) | the customer file the analyst brings | doc.esri.com … generate-data-driven-trade-areas · customer-derived-trade-areas (no date) |
+| **Esri — Huff model** (tool + explainer) | "Attractiveness is expressed as one number that combines all the factors that make a center attractive"; "When using the Huff Model tool without calibration, the default exponent values are arbitrarily set at 1 and 1.5"; "Calibration requires an existing store or facility layer, a customer layer, and a layer defining potential sales"; output = "the probability of sales" | competitor layer + analyst-supplied attractiveness | doc.esri.com … huff-model · understanding-huff-model (no date) |
+| **Esri — Retail MarketPlace methodology** (leakage/surplus) | "Leakage in an area represents a condition where a market's supply is less than the demand"; supply from one licensed business database; its sources "can diverge by industry … The differences are magnified for lower levels of geography" | one licensed business register | content.esri.com … us_retail_marketplace_2017.pdf (June 2017) |
+| **Placer.ai — trade areas** | "True Trade Area displays the dispersement of visitors' home or work locations based on the actual volume of visitation"; drive-time and walk-time options; "the entire population within the trade area (Potential Market)" vs a visit-weighted Captured Market | its own visit panel | connect.placer.ai/use-cases/trade-areas (no date); a Market Share report [S] only |
+| **Circana — CPG dictionary, category share** | "Category share measures the proportion of sales attributed to a category within a larger market"; "Divide category sales by total market sales and multiply by 100" — the market itself is never defined on the page | "total market sales" (its own panel) | circana.com/liquid-data-go/cpg-dictionary/category-share (© 2026). NielsenIQ "fair share of geography" page HTTP 500 [S] |
+| **Buxton (now under Audiense) — location strategies** | "a clear view of surrounding customers, competitors, and trade area dynamics"; warns of "Oversaturating markets or cannibalizing nearby locations"; "Unlock market share opportunities using customer analytics" | its own customer and POI data | audiense.com/solutions/location-strategies-and-store-performance (buxtonco.com 301 → here; © 2026) |
+| **Kalibrate — a California fuel & convenience market study** | one operator "dominates both store share and c-store market share" across "more than 890 open fuel sites" from its own survey — two share metrics, one register | its own site survey | kalibrate.com/insights/blog/san-diego-fuel-and-convenience-market-study (2026-07-15) |
+| **Unacast — competitive intelligence** | "Measure your market share and regional dominance over time" — the competitor set is not defined on the page | its own panel / POI set | unacast.com/solutions/business-competitive-intelligence (no date) |
+| **Overture Maps — places guide** | "Its primary source is Meta, which contributes the large majority of place records"; "Places is known to contain duplicates, a high junk rate, and low property completeness"; "Treat the score as a relative filtering tool rather than a precise probability" | — (a register) | docs.overturemaps.org/guides/places (updated 2026-10-21, release 2026-10-21.0) |
+| **OSM vs Overture, restaurants (independent comparison)** | "Overall, Overture contains more restaurants than OSM"; "Quantity is not necessarily better than quality" — in a 100-record check against a commercial map, 72 OSM entries found vs 60 Overture | — | surprisedatespot.com/blog/comparing-overture-osm-restaurants (2024-10-21) |
+| **A POI vendor's own OSM comparison** (vendor benchmarking itself) | OSM "26% coverage" of one discount chain's stores in one city vs the vendor's 100 %; "This remains a single-brand, single-market study" | — | vendor blog (2022-07-13, updated 2026-07-20) — cited, not adopted |
+
+Advan, CARTO, StreetLight and Alteryx were search results only and are not cited as read.
+
+**What the benchmarks teach the design.**
+
+1. **Every product computes share on one register — its own.** None of the pages read shows a share under
+   a rival's register beside its own (absence of evidence on the pages read, not proof). The nearest is
+   Placer's potential-vs-captured switch: one register, two denominators. Here the register is the
+   navigation and the spread between registers is the protagonist.
+2. **The incumbent concedes the divergence in writing** — Esri's own methodology says supply sources
+   "diverge by industry", more so at small geography. The app shows that divergence on one box rather
+   than averaging it away.
+3. **Huff is a calibrated model, in the incumbent's own words** — attractiveness is one analyst-supplied
+   number, uncalibrated exponents are "arbitrarily set", calibration needs a customer layer and potential
+   sales. The app holds none of these for a competitor, so it runs **no Huff**, and says why in About.
+4. **Customer-derived trade areas need the customer file** (Esri, Placer). Without the client's book the
+   app draws only the methods that need no customer data and greys captured share — the honest form of
+   Placer's potential vs captured.
+5. **The share formula never names its market** (Circana: "total market sales"). The derivation sheet
+   names it: register, filter, category boundary, trade-area method, vintage.
+6. **Open registers have known faults** — Overture "duplicates, a high junk rate"; OSM under-covers some
+   chains (a vendor-run, single-market study). Neither is "right"; that is why both are printed, with
+   Overture's confidence used only as a stated relative filter.
+
+### 1.3 The standards it answers — read 2026-10-29
+
+- **2023 Merger Guidelines** (US DOJ / FTC, issued 2023-12-18, §4.3–§4.4, read): "defining a market
+  necessarily requires including some substitutes and excluding others … There can be many places to draw
+  that line and properly define a relevant market"; market definition "does not always lead to a single
+  relevant market"; a grocery store is the Guidelines' own example of a **one-stop shop**, where "a relevant
+  market may consist of only one-stop shops, even if there is significant competition from specialty
+  shops; or it may include both"; shares on a market "broader than needed" understate significance;
+  "multiple metrics may be informative." *Consequence:* the regulator's own text says a share has more
+  than one defensible denominator — the app's thesis, stated by the standard. The category row (what we
+  sell) is a **stated market definition**, and "supermarkets only vs all grocery" is a named bench option,
+  never silent. Spoken as practice, never as an antitrust analysis. (The December 2024 district-court
+  opinion in the FTC's grocery-merger case was not opened — 403 — and is not cited.)
+- **NAICS 2022, code 445110** (US Census Bureau classification, read via a mirror citing NAICS 2022;
+  census.gov 403): "Supermarkets and Other Grocery Retailers (except Convenience Retailers)" — "primarily
+  engaged in retailing a general line of food, such as canned and frozen foods; fresh fruits and
+  vegetables; and fresh and prepared meats, fish, and poultry." *Consequence:* neither open register is
+  NAICS-coded; the derivation states which side of the NAICS line each register's filter falls (a stated
+  crosswalk, checked at MK.18), never a NAICS count.
+- **Trade-area convention** (practice, as documented by the incumbent, §1.2): rings, drive-time,
+  threshold and customer-derived areas, and Huff only when calibrated. *Consequence:* each trade area
+  shown is one of these named methods with its parameters; customer-derived waits for the client's file.
+- **Census statistical geography** (tract, with the vintage of the household counts) — the demand unit and
+  the join key, as the sibling apps state it.
+- **CCPA as amended by the CPRA** (California Attorney General's CCPA page, updated 2026-08-28, read for
+  the sibling apps on 2026-10-29): personal information "could reasonably be linked with you or your
+  household" and "does not include publicly available information." *Consequence:* public registers are
+  public; a client's **sales book or loyalty file is personal information** — loaded locally, drawn only
+  as tract aggregates with "< 5" suppression, never sent anywhere. Spoken, never claimed as compliance.
+
+### 1.4 Honest scope
+
+- **Not of record.** An analytics view over open registers and, optionally, the client's own sales book —
+  **not audited market measurement, not a syndicated share or Fair Share Index of record, not a forecast,
+  not a site recommendation.** Footer and every export: *"Draft for the board pack — not audited market
+  measurement."*
+- **The write rule (answered).** There is no write path and none is needed: the bench choices, the chosen
+  "ours" and the followed view are **local — not shared** (plus a URL deep link); the output is a
+  derivation sheet (CSV + one-page PDF) and the web-map spec. Nothing changes a source another user reads.
+- **Who counts — two commercial-OK registers, named.** The competitor registers are **OpenStreetMap**
+  (Overpass, ODbL 1.0, current to the minute; its `timestamp_osm_base` is the vintage) and **Overture Maps
+  places** (release 2026-10-21.0; per-row source licences CDLA-Permissive-2.0 / CC0 / Apache in the box).
+  The v1 readings built on the Cal OES SafeGraph 2020 slices (NAICS `445110` / `4451` / `722511` / `722` /
+  `4471`) carry a **non-commercial** licence and are **not carried** into a sales demo (sector ruling,
+  2026-10-29). The Cal OES Big Box Grocery and CEC fuel-station layers carry a "Public Use … emergency
+  management operations" statement, not an open licence — MK.18 decides whether they appear at all, and
+  if so as labelled anchors, never as a denominator.
+- **"Ours" is a labelled stand-in.** With no client file, "ours" is a **public brand playing the client**
+  (one grocery banner, keyed on its OSM `brand:wikidata` and its Overture brand), labelled **"stand-in"**
+  on the layer, the legend, every figure and every export. Any brand can be set as ours. No synthetic
+  outlets.
+- **Penetration and captured share need the client's sales book.** Without it the app reports
+  **position** (outlet share, households nearer to us) and greys captured share and fair-share gap with the
+  reason: *"needs your sales file."* The sales book loads from a local file, is drawn only as tract
+  aggregates with cells under 5 shown as "< 5", and is **never sent** to a geocoder, router or tile host:
+  *"Your file stays on this machine — nothing you load is sent anywhere."*
+- **Trade areas are named methods, not a model.** Ring (radius), drive-time (engine named, precomputed),
+  nearest-outlet ("closer to us") and jurisdiction — each named on screen with the one thing it ignores.
+  **No Huff / gravity model** (its attractiveness term and exponents would have to be invented or
+  calibrated on data the app does not hold). **No footfall**: no register used here carries a visit
+  count, and none is inferred. **Dollar demand** only as households × a cited BLS Consumer Expenditure
+  multiplier (series id + year), labelled an assumption.
+- **Demand base, licence stated.** Households per tract come either from the Cal OES-republished enriched
+  tracts (current-year estimate fields, licence field blank — labelled so, as the whitespace app does) or
+  from the public-domain 2020 Census counts; MK.18 picks one and states it.
+- **Never silently truncated.** Every register is paged past its service cap and its count asserted; a
+  truncated denominator inflates the share. A failed runtime fetch keeps the last good register with the
+  fetch time degraded on screen.
+- **Market: US-California, Long Beach–Torrance** (bbox `33.74,-118.30 → 33.92,-118.05`). The market is
+  where the data is verifiable, not necessarily where the buyer is: the box is the one v1 verified and the
+  sector re-probed twice (2026-10-28, 2026-10-29), with the stand-in present in both registers.
+- **English only.** v1 carried English/Arabic layer pairs and a Saudi binding beside California; a
+  second-language and second-market audience is an **out-of-scope finding**, not carried.
+
+### 1.5 The new number — the demo story's "aha"
+
+> **"The same grocery chain holds 7.9 % or 2.9 % of the grocery outlets in Long Beach–Torrance — 2.7×,
+> set by the register alone, before any trade area is drawn."**
+
+Measured (sector probe, 2026-10-29 ~07:00Z; re-run at MK.18 for §4.6): OSM `shop=supermarket` in the box
+**114** outlets, of which the stand-in **9** (all `brand:wikidata` Q7941609) = **7.9 %**; Overture
+`grocery_store` (not closed) **344**, of which the stand-in **10** = **2.9 %**. The registers disagree on
+the competition **and on us** — 9 stores in one, 10 in the other — so the numerator is a register choice
+too. v1 told the same story at 3.8× (8.0 % → 2.1 %), but its two widest denominators were the
+non-commercial SafeGraph slices; **2.7× is what survives on registers a customer may use commercially.**
+The trade-area axis widens or narrows the spread again; MK.18 computes the full readings grid (register ×
+trade area) and the statement's final figures from data, literally.
+
+Why only this app gives it: each benchmark sells a single denominator and cannot print the figure
+under a rival's without undercutting its own product, and the regulator's own guidelines say a share
+has more than one defensible market definition (§1.3). This app has no register to defend, so it
+prints every reading and the spread between them, with the derivation the finance analyst will ask for.
+
+> **Restated at MK.18 (2026-11-01, §4.6).** The box-wide figures hold exactly on the 2026-11-01 extracts —
+> OSM 9 of 114 = 7.9 %, Overture 10 of 344 = 2.9 %, 2.7× (Overture's tenth Vons is a store named "Vons Santa
+> Fe Springs Ca", folded into the brand by the §2.6 rule). Inside the default trade area the demo moment is
+> sharper and the numerator holds still: **OSM · 3 mi 9 of 84 = 10.7 % → Overture · 3 mi 9 of 191 = 4.7 % (2.3×)**,
+> and across the 18 grocery readings that do not select on us the band runs **2.8 % → 14.3 % = 5.2×**. The
+> three "closer to us" readings (66.7–77.8 %) are self-selecting and kept out of every headline ratio.
+
+### 1.6 What v1 got right, what it got wrong, what changes
+
+**v1 (2026-08-06, last touched 2026-10-14)** was a vanilla page (`index.html` + a pure domain module + a
+presentation module) with vendored standard map controls, built for one California box plus a Saudi
+binding.
+
+**Kept — it got these right:**
+- **The thesis and the silhouette:** the share **fraction itself is the interface** — a live numerator
+  over a live denominator, the choices that build it on a bench above (what we sell · who counts · where)
+  and the **spread of every other defensible reading** as a band beneath. Protected; re-implemented, not
+  redesigned.
+- **The signature loop:** hover a spread tick to preview, click to adopt everywhere (map, fraction, brand
+  table, derivation, URL), ← / → to step through readings in share order.
+- **"Set as ours"** on any brand-table row — the gesture that makes it a tool rather than a demo — and the
+  brand table's **same-ground column** (each brand's count under the other register).
+- **The legend as a control surface** (row toggles a layer, band isolates, Esc restores) and
+  **"follow the map view"** demand figures labelled *in view*, which never change the reading.
+- **The printed derivation**, the **"closer to us" caution** (a self-selecting catchment flatters us),
+  the **phantom-chain guard** (nameless outlets never share a brand key), the **paging guard** (a capped
+  page silently inflates a share), **Huff absent by design** and visit columns blocklisted.
+- **A pure domain module** imported unchanged by the page and the suites; v1's 114 + 104 assertions and its
+  23-behaviour table seed the three suites.
+
+**Got wrong — not carried:**
+- **Two of the four grocery readings** (and the widest restaurant and fuel readings) were the **SafeGraph
+  2020 slices, licensed non-commercial only** — the 3.8× headline rested on them. → OSM + Overture, 2.7×.
+- **OpenFreeMap** styles in the presentation module (deny-listed). → the standard keyless catalog, OSM
+  first, the theme-following pair.
+- **English/Arabic pairs and the Saudi binding.** → English, California.
+- **The working copy had no server, no tests, no README**; they lived only in the old project. → house
+  pattern: own server on 8132, offline · live · browser suites, conformance, `check-drift`.
+- **"Ours" shown as a default guess, not labelled a stand-in**; no customer-data line, no "not audited"
+  footer, no "draft for the board pack" export title. → the sector's denominator, customer-data, stand-in
+  and not-of-record lines on screen and in exports.
+- **"Analyse this view" re-ran Overpass live** for any viewport; Overpass answered 502 in 3 of 9 calls at
+  the sector re-probe. → build-time register extracts with their vintages; a runtime refresh, if kept, is
+  last-good with the fetch time.
+- **Emergency-management-use layers** (Big Box, CEC fuel) sat beside open registers as equals. → decided
+  at MK.18; never a denominator.
+
+**What changes for the private buyer:** the same argument, made on data the buyer may use commercially,
+with "ours" honestly labelled until their own file replaces it, and an export titled for the meeting it
+goes to.
+
+### 1.7 Demo path (three moments, for §6)
+
+1. **Orient** — Long Beach–Torrance, grocery: the stand-in's stores and the competitive set on the map,
+   the bench reading *OSM · ring*, the fraction card, the trade area drawn with its method chip.
+2. **The aha** — switch the register chip OSM → Overture (or sweep the spread band with ← / →): the
+   fraction moves 7.9 % → 2.9 % and the numerator moves with it (9 → 10); the band shows every other
+   reading.
+3. **The export** — the derivation sheet for the adopted reading: share as a fraction with its named
+   register, filter, method and vintage, plus the spread — CSV + one-page PDF, *"draft for the board pack."*
+
+## 1.1 Sibling collisions — what each neighbour owns, and what that forbids here
+
+The category's **competitor-and-whitespace app** asks *where* to open: it ranks pockets of households
+beyond a stated reach of every outlet, numbered, with a pin-to-compare tray, and shows whether a pocket
+survives a register change only as a badge on its card. This app asks *how much*: it ranks **no ground**,
+has **no rank numerals, no pockets and no pin tray**, and its unit is our own trade area, not a pocket of
+tracts. The register becomes the navigation only here.
+
+The category's **sales-territory app** assigns accounts to reps in two synced panes (current and
+proposed) and balances them on a named metric in a strip. This app's areas are **trade areas of customers
+around stores**, not assignments of accounts to people: **no reps, no balance metric, no current|proposed
+panes, no move log**.
+
+A **real-estate tenant-mix app** reads which tenant category is missing around one shopping centre and
+draws its catchment **once**, with one stated definition. The comparison of catchment definitions, the
+live share fraction and the spread band are reserved to this app; it carries no missing-tenant read.
+
+A **health facility-capacity app** draws catchments around facilities to weigh capacity against need.
+This app measures commercial share; no capacity, no need score.
+
+A **real-estate site-selection app** ranks candidate sites on weighted criteria. This app has **no
+weights, no candidate sites and never says "best site"**; its numbers are fractions with denominators.
+
+A **telecom coverage-gap app** owns a two-classification gap matrix as its protagonist. This app has no
+cross-tab of gap classes; its bench is a set of denominator choices, not a matrix.
+
+**Verdict (Step 3a):** the rebuild holds and nothing invalidates it; no shared write is needed. Design
+consequences for MK.18: (1) the grocery register row becomes **OSM · Overture** (plus labelled anchors
+only if MK.18 keeps them), and restaurants and fuel need their Overture counts probed before they stay on
+the "what we sell" row; (2) the headline is **2.7×** on commercial-OK registers, with the numerator moving
+too (9 vs 10); (3) registers are build-time extracts with vintages, last-good on any runtime refresh;
+(4) "ours" is a labelled stand-in, captured share and gap greyed without the client's file; (5) the demand
+base and its licence are picked and stated; (6) the standard keyless basemap catalog replaces OpenFreeMap.
+
+---
+
+---
+
+## 2. UI design spec
+
+`Template: open-design` — **"ratio-bench"** (protected silhouette). Family: **bench / instrument** — the
+share fraction itself is the interface: a live numerator over a live denominator, the choices that build it
+on a two-row bench above, and the **spread of every other defensible reading** as a band beneath. Light
+"counter document" theme by default (the artefact is a fraction with a printed derivation that leaves as a
+CSV or a PDF in a white board pack); dark stays first-class through the theme switch.
+
+**The signature loop.** Pick **what we sell** (Grocery · Quick-service · Fuel) → **who counts** (a register
+chip: OSM · Overture · Overture ≥ 0.7) → **where** (a trade-area chip: 3 mi · 5 mi · 10 min · 15 min ·
+Closer to us · City · Whole box) → the **fraction card** reads *ours of all = share*, each part with its
+denominator chip, and the **spread band** draws one tick per defensible reading of the same category →
+**hover a tick to preview it, click to adopt it** (map, fraction, brand table, derivation and URL all
+follow), **← / →** step through the readings in share order → **Export ▾** the derivation sheet of the
+adopted reading, titled *"Draft for the board pack — not audited market measurement"*.
+
+**The three demo moments this must make possible.**
+1. *Orient* — the app opens on **Long Beach–Torrance, Grocery, OSM · 3 mi**: the stand-in's 9 stores in
+   teal (badged **stand-in**), the 105 other supermarkets in slate, 200 tracts inside the 3-mile trade area
+   shaded by who is nearer, and the card *"9 of 84 = 10.7 % · OSM shop=supermarket · as of
+   2026-11-01T07:16:39Z · 3 mi straight-line ring · 298,231 households (Esri 2023 estimate via Cal OES)"*.
+2. *The number only this app gives* — click the register chip **OSM → Overture**: the denominator jumps
+   **84 → 191** while the numerator stays 9, and the card reads **4.7 %** (*"same stores, same ring — 2.3×,
+   set by the register alone"*); the spread band shows all 21 grocery readings, and the line under it reads
+   **"18 readings that do not select on us: 2.8 % (Overture · 15 min) → 14.3 % (OSM · City) — 5.2×; 3
+   'closer to us' readings 66.7–77.8 % are self-selecting and shown hatched."** Sweep the band with ← / →.
+3. *The export* — **Export ▾** → derivation CSV + one-page PDF for the adopted reading: the fraction, its
+   register, filter, vintage, trade-area method and parameters, the household base and its licence line,
+   the brand roll-up rule, and every other reading in the band — *"Draft for the board pack — not audited
+   market measurement"*, *"stand-in: Vons (public brand playing 'ours')"*.
+
+### 2.0 The boundaries — rules this design is built inside
+
+> **Never the system of record.** Nothing this app does changes a source another user reads. Workflow
+> state is local and propose-only, labelled **"local — not shared"**, and exportable for the customer's own
+> system. Optional write-back goes only to the customer's own authenticated ArcGIS and is never required.
+> **Seeded state**, if any, meets four conditions: seeded · derived from published records or aggregates,
+> never invented geometry · filtered so it cannot attach to the wrong feature · labelled on screen
+> (SYNTHETIC-DEMO, or "stand-in" for a public brand playing "ours"). It is never mixed into a measured
+> figure. **Every figure names its denominator** — register, filter, method, vintage (and fetch time for a
+> live fetch; a failed fetch keeps the last good copy and says so); where two defensible registers exist,
+> show the spread or the agreement, never a silent pick. **The customer's file stays on this machine** —
+> no row is sent to a geocoder, router or tile host; individuals are drawn as aggregates, cells under 5
+> show "< 5". **Distance, not drive time**, unless a routing engine and where it runs are named. **No Huff
+> or gravity model, no footfall** (the only open visit columns are the spring-2020 lockdown window), **no
+> forecast**; a dollar figure only via a cited multiplier, labelled an assumption. **Never truncate
+> silently** ("+N more"; registers cap at 2,000 rows — page them). **Keyless only**: a gated feed is
+> labelled, never substituted. **English only.** **Brand names are nominative text** — no logos; nameless
+> outlets never merge into a phantom chain. **Not a CRM, not a DMP, not an ad server, not audited market
+> measurement, not a comp plan, not a franchise territory of record.** **Every map** carries the standard
+> map controls (zoom in · zoom out · home | layers · basemap · legend · full screen, top-right, never
+> reordered or hidden), the full keyless basemap catalog through the gallery (Follow the theme ·
+> Recommended · More basemaps; the app adds ≤ 3 recommended extras to the package's own Recommended tiles), the theme-following pair (`osm`/`osm-dark`, or
+> `vt-gray`/`vt-gray-dark` under faint choropleth — chosen by screenshot), tools only where §2 argues for
+> them, and Esc closing popup → tool → drawer → app steps. **No OpenFreeMap.** Exports are titled "draft
+> for <the system that is the record>".
+
+**The sector rules, as this app binds them.**
+
+| Rule | The rule here | On screen | In every export |
+|---|---|---|---|
+| **Name the denominator** | The denominator is the protagonist. Every count and share names its **register** (OSM via Overpass with its filter, or Overture places with its taxonomy value and status/confidence filter), its **vintage** (`timestamp_osm_base` of the extract; the Overture release id), the **trade-area method and parameters**, the **brand roll-up rule** and the **household base** with its vintage and licence line. Where the registers disagree the band shows every reading; the app never picks one silently — the *adopted* reading is the user's click, and the first one is stated as a default | A chip under each part of the fraction: *"9 · Vons by brand:wikidata Q7941609"* over *"84 · OSM shop=supermarket · as of 2026-11-01T07:16:39Z"*; the method chip *"3 mi straight-line ring from our stores · tracts by centroid"*; a **"default reading — click any tick to change it"** note until the user adopts one | Columns `register`, `filter`, `register_vintage`, `method`, `method_params`, `brand_rule`, `demand_base`, `demand_vintage`, `demand_licence` on every row; the PDF's derivation box |
+| **Customer data stays inside** | Two optional files load through `upload`, are parsed in the browser and never leave it: **your stores** (`store_id, lat, lon[, annual_sales_usd]`) — replaces the stand-in as "ours" and, with sales, turns on captured share; **your customers** (`lat, lon` or `tract_id`, one row per customer) — turns on the *customer-derived 70 %* trade area, drawn only as tract counts. No geocoder is injected; **no request carries a row**; drive times for loaded stores are **not** computed (the router is a third party) — their drive-time chips grey with the reason | Persistent line: *"Your file stays on this machine — nothing you load is sent anywhere"*; customer counts per tract under 5 show *"< 5"*; *"drive time needs a router — not computed for your file"* on the two drive chips | Footer repeats the line; an export made with a loaded file says *"computed with your files (local)"*; customer counts are tract aggregates with "< 5" suppression (the export may leave the building — unlike a CRM import, it goes to a board) |
+| **Stand-in, not SYNTHETIC-DEMO** | No synthetic data. "Ours" is a **public brand playing the client** — Grocery **Vons**, Quick-service **Del Taco**, Fuel **Chevron** — each keyed by its OSM `brand:wikidata` and by name in Overture (§2.6). Any brand in the table can be set as ours. Captured share and fair-share gap are **greyed** until the client's sales file loads — never estimated | `stand-in` badge on the ours layer row, the legend entry, the numerator chip, every brand-table "ours" row; *"needs your sales file"* in the two greyed figures | `stand_in` column (`Vons (public brand playing 'ours')` or `your file`) on every row; *"stand-in"* in the PDF title block |
+| **Method named, no invented model** | Seven trade-area methods, each named with the one thing it ignores (§2.6): rings and the whole box are straight-line; **drive time is OSRM, public demo server, driving profile, precomputed at build time from the stand-in's stores to every tract centroid** — named on the chip; "closer to us" is parameter-free nearest-outlet (straight-line). **No Huff, no gravity, no footfall, no forecast.** Dollar demand only as *households × a BLS Consumer Expenditure figure* (series id + year, national, per consumer unit) — labelled an assumption; fuel has **no** dollar figure (§4, T10) | Method chip on the trade area; *"closer to us is self-selecting — read it as coverage, not share"* caution on the card when adopted; *"$ = households × $6,491 (BLS CEX CXUFOODHOMELB0101M, 2025, national, per consumer unit) — assumption"* | `method`, `method_params`, `router` (`OSRM public demo, driving, precomputed <date>` or `none`), `usd_multiplier`, `usd_series`, `usd_year` |
+| **Not of record** | *"Draft for the board pack — not audited market measurement."* Not a syndicated share, not a Fair Share Index of record, not a forecast, not a site recommendation | Persistent footer, never dismissible | CSV title row, PDF title and footer |
+| **Standards spoken** | 2023 Merger Guidelines §4.3–§4.4 (more than one defensible market; the one-stop-shop example) · NAICS 2022 445110 / 722513 / 457110 as a **stated crosswalk** for each register filter (§2.6) — never a NAICS count · trade-area convention (rings, drive time, nearest outlet, customer-derived) · Fair-share arithmetic as practice · Census tracts (2023 estimate vintage) · CCPA/CPRA (spoken, not claimed) | About panel, each with its source and the date read | PDF "Standards" box |
+| **Brand identity honest** | Brand roll-up keys on OSM `brand:wikidata`, else a normalised `brand` → `operator` → `name`; an outlet with none of them gets a key **unique to itself** (never a phantom chain); a key that begins with a register-stated brand key plus a space folds into that brand (§2.6, every fold listed in About). Brand names are nominative text — no logos | Brand table: `key used` column and the independent / unidentified counts | Brand roll-up rule and the fold list in the PDF's derivation box; the brand CSV carries the key |
+
+**Sibling devices this app must not carry.** The category's competitor-and-whitespace app ranks pockets of
+households beyond a stated reach of every outlet, numbered, with a pin-to-compare tray, and shows register
+agreement only as a badge on each pocket card: no rank numerals, no pockets, no pin tray here — this app
+ranks no ground and its unit is our own trade area. The category's sales-territory app assigns accounts to
+reps in two synced Current | Proposed panes and balances them on a named metric in a strip: no reps, no
+balance metric, no twin panes, no move log here. A real-estate tenant-mix app draws one centre's catchment
+once, with one stated definition, and reads the missing tenant category: the comparison of catchment
+definitions, the live fraction and the spread band are this app's, and it carries no missing-tenant read. A
+health facility-capacity app weighs catchment capacity against need: no capacity or need score here. A
+real-estate site-selection app ranks candidate sites on weights: no weights, no candidates, never "best
+site". A telecom coverage-gap app owns a two-classification gap matrix: the bench here is a set of
+denominator choices, not a matrix.
+
+### 2.1 The skeleton
+
+```
+┌ HEADER ─ Catchment & Market-Share Analyzer · Long Beach–Torrance ··· ours: Vons [stand-in] ·· data ▾ · Export ▾ · ◐ ┐
+├ THE BENCH ─ two tight rows ────────────────────────────────────────────────────────────────────────────────────────┤
+│ WE SELL [Grocery][Quick-service][Fuel]  │ WHO COUNTS [OSM 114][Overture 344][Overture ≥0.7 268]                     │
+│ WHERE [3 mi][5 mi][10 min][15 min][Closer to us][City][Whole box][Customer 70 % ░]  · one line: what this ignores  │
+├──────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────────┤
+│ ┌ FRACTION CARD ───────────────────────┐ │                    MAP                              + − ⌂ | ▤ ◈ ☰ ⛶       │
+│ │              10.7 %                   │ │   ● ours (teal, stand-in) · ○ theirs (slate)                             │
+│ │      9  ──────── of ────────  84      │ │   ▒ tracts in the trade area, shaded by who is nearer                    │
+│ │ [Vons · wikidata] [OSM supermarket ·  │ │   ━ trade-area outline (union of its tracts)                             │
+│ │  as of 2026-11-01T07:16:39Z]          │ │   ┄ city frame (City method only)                                        │
+│ │ default reading — click a tick ▸      │ │                                                                          │
+│ └───────────────────────────────────────┘ │                                                                          │
+│ SPREAD ▏ ▏▏ ▏  ▏ ● ▏   ▏      ▨ ▨ ▨       │                                                                          │
+│  2.8 % ··············· 14.3 %   self-sel. │                                                                          │
+│  hover = preview · click = adopt · ← →    │                                                                          │
+│ households 298,231 · $1.94 B/yr (assump.) │                                        scale (imperial) ▸           │
+│ positioned 11 % · captured — · gap —      │                                                                          │
+│ [ ] follow the map view ("in view")       │                                                                          │
+├══════════════════════════════════════════╪══════════════════════════════════════════════════════════════════════════┤
+│ DERIVATION — printed, with sources        │ BRAND TABLE — brand · outlets · share · rank · SAME GROUND (other reg.)  │
+│  (one --col-w with the column above)      │   · key used · [set as ours]   — row → zoom + flash                      │
+├───────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────────┤
+│ FOOTER  Draft for the board pack — not audited market measurement · Your file stays on this machine · local — not shared │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+   ▲ both vertical gutters drive one width (--col-w, 320–560 px), so the seam between card and derivation never breaks
+```
+
+- **Left column** (`--col-w`, default 400 px, resizable by drag and arrow keys, 320–560 px): the fraction
+  card, the spread band, the demand lines, the follow-view toggle; below the seam, the printed derivation.
+- **Right**: the map (standard controls top-right, never covered), and below the seam the brand table.
+- **Below 1100 px** the body becomes one column, the map 55 vh, the gutters hide; **the fraction card and the
+  spread band survive intact at the top**; everything else scrolls. Phone (≤ 640 px): each bench row stays
+  one line and scrolls sideways (by design — the chips keep their 44 px targets and their order), the legend
+  drops into the flow under the map, and **the brand table stays a table** that scrolls inside its panel (as
+  built, MK.21: a list would split the share from its same-ground cell, which is the column the reader compares).
+- **Header**: title · market · *ours* with its badge · **data ▾** (load your stores / your customers / back
+  to the stand-in) · **Export ▾** (derivation CSV · brand CSV · one-page PDF · web-map spec JSON) · theme
+  switch. No "analyse this view" — registers are build-time extracts (§2.6).
+
+### 2.2 The `AppLayout` sketch (for the record — the build ships the house vanilla pattern, §5)
+
+```jsonc
+{
+  "id": "catchment-and-market-share-analyzer",
+  "title": "Catchment & Market-Share Analyzer",
+  "theme": { /* §2.3 */ },
+  "header": { "title": "Catchment & Market-Share Analyzer", "subtitle": "Long Beach–Torrance" },
+  "footer": { "text": "Draft for the board pack — not audited market measurement · Your file stays on this machine — nothing you load is sent anywhere" },
+  "pages": [{ "id": "bench", "title": "Bench", "layout": {
+    "kind": "column", "children": [
+      { "kind": "row", "id": "bench-rows", "children": [
+        { "kind": "widget", "id": "category", "widget": "carto",  "props": { "kind": "category", "field": "category" } },
+        { "kind": "widget", "id": "register", "widget": "carto",  "props": { "kind": "category", "field": "register" } },
+        { "kind": "widget", "id": "method",   "widget": "carto",  "props": { "kind": "category", "field": "method" } } ] },
+      { "kind": "row", "children": [
+        { "kind": "panel", "id": "reading-col", "resizable": true, "width": 400, "minWidth": 320, "maxWidth": 560, "children": [
+          { "kind": "widget", "id": "fraction", "widget": "kpi",   "dataSource": { "sourceId": "readings" } },
+          { "kind": "widget", "id": "spread",   "widget": "chart", "props": { "kind": "bar", "valueField": "share_pct", "categoryField": "reading_label", "sort": "asc" }, "dataSource": { "sourceId": "readings" } },
+          { "kind": "widget", "id": "demand",   "widget": "kpi",   "dataSource": { "sourceId": "demand" } } ] },
+        { "kind": "widget", "id": "map", "widget": "map", "props": { "mapControls": { /* §2.4 */ } } } ] },
+      { "kind": "row", "children": [
+        { "kind": "widget", "id": "derivation", "widget": "text" },
+        { "kind": "widget", "id": "brands", "widget": "table", "dataSource": { "sourceId": "brand_rollup" } } ] } ] } }],
+  "connections": [ /* §2.5 */ ]
+}
+```
+
+Keys are checked against `recipes/COMPONENT-MANIFEST.md`; the spread band ships as the `chart kind:"bar"`
+fallback (§2.8). The vanilla build implements the same nodes in one page.
+
+### 2.3 Theme — `ThemeSpec` and measured contrast
+
+**Character.** An instrument on paper: tabular mono numerals for the fraction and the ticks, one teal that
+means *ours* and nothing else, slate for *theirs* (a competitor is not a threat colour), amber for the
+spread, rose only for the fair-share gap. Light, unlike the dark proposal v1 began with: the diverging
+"who is nearer" ramp keeps its meaning on a light ground, and the artefact leaves as a white page.
+
+```jsonc
+"theme": {
+  "mode": "light",
+  "colors": { "primary": "#0f6e66", "secondary": "#586274", "warning": "#8a4d00", "danger": "#a8324a",
+              "info": "#6b3fa0", "light": "#f6f7f9", "dark": "#0b1220" },
+  "fonts": { "scale": "compact" },
+  "overrides": { "kpi": { "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" } },
+  "variables": { "--strata-radius-md": "6px", "--strata-motion-base": "180ms" },
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" }
+}
+```
+
+House tokens (`:root` / `[data-theme=dark]`). Every state is **text plus colour** ("stand-in", "needs your
+sales file", "self-selecting", "default reading"). **Measured** 2026-11-01 (WCAG 2.x relative luminance;
+text on the opaque panel and on the app background):
+
+| Token | Role | Light | on panel `#ffffff` | on bg `#f6f7f9` | Dark | on panel `#111a2b` | on bg `#0b1220` |
+|---|---|---|---|---|---|---|---|
+| `--fg` | text | `#14171f` | 17.92 | 16.71 | `#e6ebf3` | 14.54 | 15.64 |
+| `--muted` | secondary · "local — not shared" | `#535a68` | 6.93 | 6.47 | `#a3adbf` | 7.70 | 8.28 |
+| `--ours` | ours · the numerator · the stand-in layer | `#0f6e66` | 6.10 | 5.69 | `#2dd4bf` | 9.35 | 10.06 |
+| `--theirs` | theirs · the denominator | `#586274` | 6.15 | 5.74 | `#94a3b8` | 6.79 | 7.30 |
+| `--spread` | spread band · active tick | `#8a4d00` | 6.68 | 6.23 | `#f5a524` | 8.53 | 9.17 |
+| `--gap` | fair-share gap | `#a8324a` | 6.52 | 6.08 | `#fb7185` | 6.47 | 6.96 |
+| `--standin` | "stand-in" badge | `#6b3fa0` | 7.38 | 6.89 | `#c4a5ff` | 8.43 | 9.07 |
+| `--caution` | "self-selecting" caution | `#7a4a00` | 7.48 | 6.98 | `#f0b25a` | 9.30 | 10.00 |
+| notice | `--fg` on `--notice-bg` | `#14171f` on `#eef2f6` | 15.93 | | `#e6ebf3` on `#1c2638` | 12.68 | |
+
+**Worst case 5.69:1** (light `--ours` on the background); every pair clears 4.5:1 in both modes. The build
+re-measures in the browser by painting each pair into a 1×1 canvas and fails below 4.5:1.
+
+**Data colours (both themes; halos change).** Ours: `esriSMSCircle` 9 px `#0f6e66` (dark `#2dd4bf`), 1.5 px
+white halo (`#0b1220` in dark). Theirs: `esriSMSCircle` 6 px `#586274` (dark `#94a3b8`), 1 px halo.
+Unidentified outlets: the theirs symbol with a dashed halo, popup *"no brand, operator or name — counted as
+its own competitor"*. Tracts in the trade area, by nearer outlet (straight-line): **closer to us** `#0f6e66`
+alpha 40/255 · **contested** (|d_ours − d_theirs| ≤ 0.25 mi) `#8a4d00` alpha 40 · **closer to a
+competitor** `#586274` alpha 28; tracts outside the trade area: no fill, 0.4 px `#9aa3b2` outline (faded,
+not hidden — the reader sees what was left out). Trade-area outline: 2 px `--spread`. City frame: 1.2 px
+dashed `#495057`. Box: 1 px dotted `#495057`. Selected/flash: 3 px `--fg` halo. Never `esriSMSPath`.
+
+### 2.4 Map controls — **mandatory**
+
+```jsonc
+"mapControls": {
+  "tools": { "measure": true },
+  "basemap": {
+    "initial": "vt-gray",
+    "recommendedExtras": ["osm", "esri-light-gray", "usgs-imagery-topo"],
+    "theme": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" }
+  },
+  "scale": { "units": "imperial" }
+}
+```
+
+| Requirement | This app |
 |---|---|
-| **Source** | `https://tabaqat.net/solutions` — **Marketing** section |
-| **Name on site** | Catchment & Market-Share Analyzer |
-| **Tagline on site** | "Trade areas, penetration and share by area against competitors" |
-| **Researched** | 2026-08-06 |
-| **Template** | **`open-design`** ("ratio-bench") — see `DESIGN-PROPOSAL.md` §2.4 for why the library's provisional `nearby-finder` was rejected |
-| **Catalog** | `catchment-catalog-ca.json` — 2,340 CA services, 287 role-tagged, 16 external feeds (13 verified-live 2026-08-06). Rebuild with `python3 build_catchment_catalog.py` |
+| Package | `@strata/map-controls` (current version at build — 1.0.4 on 2026-10-29), **vendored** into `app/map-controls/` with `strata/packages/map-controls/scripts/vendor.mjs`; `check-drift.mjs` prints **OK**; never edited — an app-level CSS override is the only customisation |
+| Cluster | Top-right on the map: **zoom in · zoom out · home \| layers · basemap · legend · full screen** — never reordered, hidden or removed; the reading column sits left of the map and never covers it; drawers open beside the cluster. **Home** fits the adopted reading's trade area |
+| Basemap catalog | The **full keyless catalog** through the gallery — *Follow the theme* · *Recommended* · *More basemaps* (OpenStreetMap · Esri · USGS · CARTO, licence-tagged). **Never trimmed or replaced**. As built (1.0.4) *Recommended* shows **10 tiles**: the package's own recommended set (which already holds the theme pair) plus these 3 extras — `recommendedExtras` adds, it never caps the section |
+| `recommendedExtras` (3) | `osm` — street detail when the reader asks which side of the freeway a store sits; `esri-light-gray` — a second quiet ground under the tract fills (licence-tagged `non-commercial`; shown with its tag, never the default); `usgs-imagery-topo` — the port, refinery and airport land that holds no households (public domain) |
+| Theme pair | **`vt-gray` / `vt-gray-dark`** — 40/255 tract fills and a two-colour point layer go muddy on a colourful ground; chosen against `osm` by screenshot in §6. Authored basemap wins on mount; light ↔ dark swaps the pair; an explicit pick outranks the theme. `basemap.initial` makes `getBasemap()` report `vt-gray` as if picked while the swap still follows the pair — do not read it as "the user chose" |
+| OpenFreeMap | **Never.** No request to it may appear in the network log (§6) |
+| Tools | **measure: on** — the ring methods are distances; a board member asks "is that store really inside 3 miles?", and the measure tool answers it without the app inventing a new trade area (the measured line never changes the reading). **search: off** — the market is one fixed box; a place search invites typing a customer's address. **locate: off** — nobody is located. **draw: off** — a drawn trade area is the indefensible, uncited denominator this app exists to expose. **print: off** — the one-page PDF derivation is the print product |
+| Scale bar | **On, imperial** — the rings are miles |
+| Drawer | Resizable (260–520 px), arrow-key operable |
+| Esc | `if (controls.escape()) return;` first, then the app's steps. The package never has a tool and a drawer open together (opening a drawer ends the tool; starting a tool closes the drawer), so its part is **one of two chains**: popup → measure tool → app, or popup → drawer → app. The app's steps, in order: restore a hidden or isolated legend entry → close the Export ▾ / data ▾ menu → end a spread-tick preview (back to the adopted reading) → release the selected brand row / outlet → turn off *follow the map view*. **Esc never changes the adopted reading or "ours"** |
+| Layers (top first) | `flash`, `selected`, `ours`, `theirs`, `trade-area` (outline), `tracts` (fill by nearer outlet), `city-frame`, `box` — each with `about` (what · publisher · vintage · licence · coverage · "stand-in" where it applies), `services`, legend HTML and `zoomTo()`. `topLayers: ["flash", "selected"]` |
+| Legend | **A control surface:** clicking an outlet row hides that layer (struck through — it filters, so a hidden point cannot be clicked through); clicking a tract band (closer to us · contested · closer to a competitor) isolates it; shift-click isolates a row; Esc restores. Every row carries its live count. Isolating never changes the reading — the hint line says so |
+| Labels | `text-font: DEFAULT_TEXT_FONT`; no app `setGlyphs` |
+| Map | `preserveDrawingBuffer: true` (the PDF embeds the snapshot); `transformRequest: basemapTransformRequest(catalog)` |
+| Conformance | `drive.mjs` runs `runMapControlsConformance({ tools: { measure: true }, expect: { minLayers: 6, scale: { units: "imperial" } } })` |
 
----
+### 2.5 Connections — the wiring contract (floor 3; this app wires 12)
 
-## 1. Study — how the market frames this
+| # | from | trigger | to | action | options | What the reader sees | React path today |
+|---|---|---|---|---|---|---|---|
+| 1 | `spread` | `categorySelect` (a tick) | `map`, `fraction`, `brands`, `derivation` | adopt the reading (app-local) | `{ field: "reading_id" }` | **The signature loop**: map repaints the trade area and tract shading, the card recomputes, the brand table re-ranks on that footprint, the derivation reprints | `chart` emits `categorySelect`; adopt app-local |
+| 2 | `spread` | `hover` | `fraction`, `map` | preview (app-local) | `{ field: "reading_id" }` | The card and outline show the hovered reading in outline type; leaving the band (or Esc) returns to the adopted one | `hover` ships; preview app-local |
+| 3 | `register` | `filterChange` | `readings`, `map`, `brands` | recompute | `{ register }` | Chip switches the denominator in place: points re-draw, counts and share move, same-ground column swaps sides | app-local |
+| 4 | `method` | `filterChange` | `map`, `readings` | `filter` (tracts in the trade area) | `{ method, params }` | The trade-area tracts and outline change; the one-line *what it ignores* updates; drive chips name OSRM | `filter` dispatcher ships |
+| 5 | `category` | `filterChange` | everything | reload the category's three registers and its stand-in | `{ category }` | The registers, the stand-in, the band and the $ multiplier switch together | app-local |
+| 6 | `brands` | `rowSelect` | `map` | `zoomTo` + `flash` | `{ layerId: "theirs", key: "key" }` | That brand's outlets flash and the map fits them | dispatchers ship |
+| 7 | `brands` | set as ours (app-local) → `recordsChange` | everything | recompute with a new "ours" | `{ key }` | The whole app rebuilds from that brand; drive chips grey (*"drive time precomputed for the stand-in only"*) unless it is the stand-in | `recordsChange` ships |
+| 8 | `map` | `featureSelect` (an outlet) | `brands` | `viewInTable` | `{ key: "key" }` | Click a point → popup (name · brand · register · vintage · key used) and its brand row is highlighted in the table | dispatcher ships |
+| 9 | `map` | `extentChange` | `demand` | `showStatistics` (when *follow the map view* is on) | `{ sourceId: "demand" }` | Households / $ relabel **"in view"**; the reading never changes | dispatcher ships |
+| 10 | `legend` | toggle (app-local) | `map` | `showHide` | `{ layerId }` | Row hides or isolates a layer or a tract band | `showHide` ships |
+| 11 | adopt (1, 3, 4, 5, 7) | — | URL | `setUrlParam` | `{ cat, reg, method, ours }` | The address bar carries the reading; a pasted link reopens it | dispatcher ships |
+| 12 | `files` | `recordsChange` | everything | replace "ours" / enable captured share / enable customer-derived (app-local) | stores · customers | The stand-in badge leaves; captured share and gap go live; *Customer 70 %* chip un-greys; "computed with your files (local)" | `upload` publishes an output |
+| + | `theme` | mode change | `map` | basemap follows (built in) | — | `vt-gray` ↔ `vt-gray-dark` | built in (§6c) |
+| + | `export` | `buttonClick` | — | `export` (app-local) | `{ shape: "derivation" }` | CSV + PDF + spec | `export` has no dispatcher; app-local |
 
-**The question the buyer asks:** *"We say we hold 18 % of this market. Marketing says 30 %. Which is
-right, where exactly are we losing the difference, and what do I tell the board?"* The gap is almost never
-a data-quality problem — it is two people dividing by two different denominators and neither writing it
-down.
+**Keyboard.** `Tab` cycles header → bench → card → band → map → derivation → table · on the band `←`/`→`
+step through readings in share order and `Enter` adopts · `1`–`3` category · `Q`/`W`/`E` register ·
+`L` `B` `G` `F` the map keys · `Esc` unwinds one step per press (§2.4). **Deep link:**
+`?cat=&reg=&method=&ours=` round-trips; it carries no file row.
 
-**The finding this recipe is built on (verified, not asserted).** On identical ground — bbox
-`33.74,-118.30 → 33.92,-118.05`, Long Beach–Torrance — *"how many grocery competitors are here?"* has four
-defensible public answers: **OSM `shop=supermarket` = 113 · SafeGraph `445110` = 323 · SafeGraph `4451` =
-433 · Big Box Grocery = anchors only.** A 9-store brand therefore holds **8.0 %, 2.8 % or 2.1 %** — a
-**3.8× swing before any analysis runs**.
+### 2.6 The bench rules, the readings and the designed states
 
-**Reference solutions (benchmark + coexist, never copy):**
-- **Esri — ArcGIS Business Analyst** defines the vocabulary: **simple rings**, **threshold rings**,
-  **drive-time**, **threshold drive-time** and **customer-derived** trade areas (the 30/50/70 %
-  primary-secondary-tertiary polygons), plus the **Huff** probability model. Esri's own docs are explicit
-  that Huff's attractiveness term is an index the analyst supplies (usually floor area) and that both
-  exponents must be **calibrated**. Retail MarketPlace adds leakage/surplus on licensed consumer-spending
-  data. Market analysis is one of the few verticals ESRI leaves **un-templated** in ArcGIS Solutions.
-- **Foot-traffic platforms** — **Placer.ai** (the **True Trade Area**: a polygon enclosing a chosen
-  share, commonly 70 %, of observed visitors' home locations; plus captured-vs-potential market),
-  **Advan Research**, **Unacast**, **StreetLight**, **Gravy**.
-- **Site-selection / network platforms** — **Kalibrate** (Market Intelligence), **Buxton** (now part of
-  Audiense), **SiteZeus** (relaunched as "Atlas", May 2026), **GrowthFactor**, **SiteSeer**, **CARTO**,
-  **Alteryx**.
-- **Geodemographic classifiers** — **CACI Acorn** (6/18/62), **Experian Mosaic** (18/68), **Esri
-  Tapestry** (60/12). Reference by name; never clone a taxonomy.
-- **FMCG measurement** — **Circana** (formerly IRI/NPD) and **Nielsen** own **fair share** and the **Fair
-  Share Index**, which is the discipline's own name for the arithmetic this app performs.
+**The market box.** Long Beach–Torrance, `33.74,-118.30 → 33.92,-118.05` (EPSG:4326). Outlets: every
+register row whose point lies in the box. **Demand units:** the Cal OES 2023 enriched tracts whose
+**centroid** lies in the box — **312** of the 357 that intersect it, **430,937 households** (`TOTHH_CY`);
+tracts are counted **whole** by centroid, never apportioned (stated in About; the whole-tract rule is the
+one thing every method shares).
 
-**Our edge:** every one of those platforms **sells a denominator** — a panel, a POI file, a
-classification — and none can show the number under a rival's register without undermining its product.
-SafeGraph's own published comparison reports **100 % coverage / 95.6 % fill for SafeGraph vs 26 % / 39.8 %
-for OSM** in a controlled Dollar General test; that is a vendor benchmarking itself (cite it, do not adopt
-it), but it concedes the point: **registers disagree materially, and the disagreement is the buyer's
-risk.** An open, MIT, on-prem tool is structurally advantaged here because **we have no register to
-defend** — we can print all four and the spread between them. Plus the standing edges: AI-authored, runs
-on **Strata *or* ArcGIS**, sovereign/on-prem so the sales book never leaves the perimeter.
+**Categories, registers and the stated NAICS crosswalk.**
 
-**Standards, specifications & organizations to speak fluently:**
-- **NAICS 2017/2022** (US Census Bureau) — the category boundary. `445110` vs `4451` vs `445` is the
-  single most consequential definitional choice in the app.
-- **Fair share · Fair Share Index · Category Development Index** (Circana/Nielsen) — FSI = share of
-  tactic ÷ share of dollars × 100.
-- **Market Penetration Index (MPI)** — the hotel-sector form of the same ratio; the version finance
-  teams already recognize.
-- **Huff (1963)** and **Nakanishi–Cooper MCI (1974)** — the gravity/attractiveness lineage. Name it;
-  explain why we do not run it uncalibrated.
-- **Reilly's law of retail gravitation** — the breakpoint between two centres; ancestor of the
-  "closer to me" catchment we *do* ship.
-- **Census geography** — block group / tract / place / county; `GEOID` is the join key.
-- **BLS Consumer Expenditure Survey** — the published per-consumer-unit spend multiplier.
-- **ODbL** — OpenStreetMap's share-alike licence, governing any derived layer we publish.
-- **ESRI Web Map / `drawingInfo` / `popupInfo` JSON** — this repo's rendering contract.
+| We sell | Register 1 — OSM (ODbL) | Register 2 — Overture (not permanently closed) | Register 3 — Overture, confidence ≥ 0.7 | NAICS 2022 crosswalk (stated, not counted) | Stand-in |
+|---|---|---|---|---|---|
+| **Grocery** | `shop=supermarket` | `taxonomy.primary = grocery_store` | same, `confidence >= 0.7` | 445110 Supermarkets and Other Grocery Retailers (except Convenience) — OSM's tag sits on the "supermarket" side of 445110; Overture's `grocery_store` also takes small grocers and ethnic markets (still 445110), and no register separates 445131 convenience cleanly | **Vons** — OSM `brand:wikidata` Q7941609; Overture by name |
+| **Quick-service** | `amenity=fast_food` | `fast_food_restaurant` | same, ≥ 0.7 | 722513 Limited-Service Restaurants — both tags; neither includes coffee or snack bars (722515) | **Del Taco** — Q1183818; Overture by name |
+| **Fuel** | `amenity=fuel` | `gas_station` | same, ≥ 0.7 | 457110 Gasoline Stations with Convenience Stores + 457120 Other Gasoline Stations — both tags take either; truck stops are a separate Overture value and are excluded | **Chevron** — Q319642; Overture by name or wikidata |
 
-**Honest scope** — see the blockquote at the top; repeated in the app's `splash` and footer.
+Overture's confidence is used **only as a stated relative filter** (its own guidance: "a relative filtering
+tool rather than a precise probability"); its duplicates are **not** removed — the register is shown as
+published, and the duplicate problem is part of why it disagrees (§4, T5).
 
----
+**Brand roll-up rule (SR-7).** `key = normalise(brand ‖ operator ‖ name)` — lower-case; drop every
+apostrophe form (`'`, `’`, `‘`, `´`, `` ` ``, `ʼ`); `&` → "and"; non-alphanumerics → space; drop the words
+inc · llc · corp · co · company · market(s) · supermarket(s) · store(s). A key that **begins with a key the
+same register states as a brand, plus a space, folds into that brand** ("vons santa fe springs ca" → vons;
+"chevron station carson" → chevron; "arco am pm" → arco). An outlet with no brand, operator or name gets
+`unidentified::<id>` — **never** a shared key. **Ours** = the stand-in's `brand:wikidata`, or its key after
+folding. The card's numerator chip reads *"<n> in this trade area · <N> in the register · Vons by brand:wikidata
+Q7941609"* (Overture: *by folded name 'vons'*; a stores file: *"<N> of your stores in the box · your file
+(local)"*) — the first count is the fraction's numerator, the second the whole box. **Same-ground column**: a brand's count in the other register = rows whose folded key equals it or
+begins with it plus a space ("popeyes" finds "popeyes louisiana kitchen"). Every fold is listed in About.
 
-## 2. UI design spec (front-loaded)
+**The seven trade-area methods** — each selects a set of tracts; outlets are counted **inside those tracts**
+(numerator and denominator on one footprint); households are the tracts' `TOTHH_CY`.
 
-### 2.1 Layout (Template: `open-design` — "ratio-bench")
+| Chip | Rule | What it ignores (the one-line hint) |
+|---|---|---|
+| **3 mi** / **5 mi** | tract centroid within 3 / 5 mi (straight-line, haversine) of our nearest store | roads, water, and every competitor |
+| **10 min** / **15 min** | OSRM drive time from our nearest store to the tract centroid ≤ 600 / 900 s — *"OSRM, public demo server, driving profile, precomputed 2026-11-01 for the stand-in"* | where the competitors are; traffic; the public server has no service guarantee |
+| **Closer to us** | tract centroid nearer (straight-line) to one of ours than to any competitor | **self-selecting** — it is the ground we already win; read it as coverage, not share. Hatched ticks, caution on the card, and **excluded from the headline ratio** |
+| **City** | tracts whose centroid lies in an incorporated city that contains one of our stores | cities are administrative, not markets; unincorporated ground drops out |
+| **Whole box** | all 312 tracts; all outlets in the box | that the box is our choice of market |
+| **Customer 70 %** | *(greyed until your customer file loads)* the smallest set of tracts nearest our stores that holds 70 % of your customers | the customers you have not got yet |
 
-- **Template `open-design`** under the freestyle charter (`strata/recipes/COMPONENT-MANIFEST.md` §10).
-  Full derivation, three candidate silhouettes and the anti-collision check: **`DESIGN-PROPOSAL.md`**.
-- **Why not the library's `nearby-finder`:** (a) it is *also* assigned to
-  `real-estate_tenant-mix-and-catchment`, whose scaffold names this recipe as its sibling — two catchment
-  apps with the same ring gesture on adjacent catalog cards is the exact failure the library prevents;
-  (b) **the ring is the thing this app exists to question**. `nearby-finder` is **freed for Marketing
-  use**; the ring survives, correctly demoted, as one of six selectable catchment definitions.
-- **The silhouette:** the **share fraction itself** is the interface — a live numerator over a live
-  denominator, with the choices that construct it on a bench above and the **spread of every other
-  defensible reading** as a band beneath.
-- **A third bench axis was added when it was built — the category.** The design specified two choices
-  (who counts, where); building it showed the thesis is not a grocery quirk, so *what you sell* became
-  the first row: **Grocery · Restaurants · Fuel**, each with its own competing registers. The registers
-  disagree by **12.4×**, **4.5×** and **2.3×** respectively on identical ground — see §3.
-- **Signature loop:** **click any tick on the spread band → the whole app adopts that definition** (map
-  repaints, fraction recomputes, brand table re-ranks, URL updates).
-- **Wiring floor:** 12 authored `connections` (the guideline's floor is 3), plus 7 widgets linked by a
-  shared `sourceId` with no wiring at all. **The built app ships 23 wired behaviours** — full table in
-  `app/README.md`.
+**The readings.** One reading = category × register × method; **21 per category** with the stand-in (3 × 7;
+the customer method adds 3 when a file loads). A reading carries `{ id, category, register, filter,
+register_vintage, method, method_params, router, mine_n, all_n, share_pct, tracts_n, hh, hh_usd,
+positioned_pct, captured_pct, gap_pts, stand_in, brand_rule, demand_base, demand_vintage }`.
+`positioned_pct` = share of the trade area's households nearer to us than to any competitor. **The spread
+line** is computed over the readings that do not select on us (18 of 21); the closer-to-us readings are drawn
+hatched to the right and listed separately.
 
-```
-┌ HEADER ─ Catchment & Market-Share Analyzer · Grocery · Long Beach–Torrance ····· "ours"=Vons ·······┐
-│                       [search a place] [Analyse this view] [Add drive times] [Export] [⛶] [Light]   │
-├ THE BENCH ── two tight rows, 77 px ─────────────────────────────────────────────────────────────────┤
-│ YOU SELL [Grocery][Restaurants][Fuel] │ WHO COUNTS·THE DENOMINATOR [OSM 113][445110 323][4451 433][…]│
-│ WHERE·THE AREA [3 mi][5 mi][10 min][15 min][Closer to us][City]   …one line on what it ignores       │
-├──────────────────────────────────────┬──────────────────────────────────────────────────────────────┤
-│  ┌────────────────────────────────┐  │                        MAP                    ┌─┐ + − ⌂      │
-│  │            8.0 %               │  │   ● ours (teal) · ○ theirs (slate)            │ │ ▤ L layers │
-│  │        9 ──── of ──── 113      │  │   ▒ tracts shaded by ADVANTAGE                │ │ ◈ B basemap│
-│  └────────────────────────────────┘  │       teal ← closer to us ·· amber contested   └─┘ ☰ G legend│
-│  [amber caution if self-selecting]   │   ━━ catchment outline, drawn (not assumed)                  │
-│  SPREAD  ▏▏▏  ▏      ▏      ●        │  ┌ LEGEND — every row is a control ───────┐                  │
-│   hover=preview · click=adopt · ←→    │  │ ours — Vons          9  ← click: hide  │                  │
-│  households 36,524 · demand $227 M   │  │ competitors        104                 │                  │
-│  [ ] follow the map view             │  │ ours by >3 km        0  ← click: isolate│                  │
-│  positioned 34 % · captured — · gap —│  │ contested            0                 │                  │
-│                                      │  └────────────────────────────────────────┘        4326 ▸    │
-├══════════════════════════════════════╪══════════════════════════════════════════════════════════════┤
-│ DERIVATION — printed, with sources   │ BRAND TABLE — brand · outlets · share · rank · SAME GROUND ·  │
-│  (same width as the reading panel —  │   other register · identity   ·  row → set as ours / zoom     │
-│   one unbroken seam, one --col-w)    │                                                              │
-└──────────────────────────────────────┴──────────────────────────────────────────────────────────────┘
-     ▲ drag either vertical gutter — both drive one width, so the seam never breaks
-```
+**Captured share and fair-share gap (need the sales file).** With `annual_sales_usd` per store loaded:
+*captured* = our sales from stores inside the trade area ÷ (trade-area households × the category's BLS
+multiplier); *gap* = captured − outlet share, in points. Without the file both read **"— · needs your sales
+file"**; for Fuel both read **"— · no cited multiplier"** even with a file (§4, T10).
 
-**Map chrome (built).** One control vocabulary, **on the map** — MapLibre's own zoom cluster is hidden
-and replaced by a single top-right cluster: zoom in · zoom out · **fit to this reading's outlets** ·
-Layers · Basemap · Legend, with `L`/`B`/`G` shortcuts. Drawers open beside the cluster, never over it;
-each **basemap option carries a live tile thumbnail of the current market in that style**. Same pattern
-as `industry_mining-and-concession-compliance`.
+**Designed states.**
+- *A register failed at build* → the last good extract stays, its chip shows its vintage and **"last good —
+  refresh failed <time>"** in `--caution`.
+- *A brand absent from a register* → same-ground cell **"0 — not in this register"**, never blank.
+- *No store of ours in the category* (a brand set as ours with 0 rows in this register) → card **"0 of N —
+  this brand has no outlet in <register>"**; the reading still enters the band at 0 %.
+- *A trade area with no outlet* → **"no outlet inside this trade area"**, share "—", tick omitted and counted
+  in the band's caption (*"20 of 21 readings drawn — 1 has no outlet"*; a reading not computed adds
+  *" · N not computed (<reason>)"*). The caption is **empty when every reading is drawn**, which is the case
+  for all three categories with the stand-in; the spread line under the band always shows (§6 moment 2).
+- *Drive time for anything but the stand-in* → the two drive chips grey with **"precomputed for the
+  stand-in only"** (or **"needs a router — not computed for your file"** for a loaded file).
+- *Unidentified outlets* → counted, listed as **"N unidentified — each its own competitor"** under the table.
+- *Follow the map view on* → demand figures say **"in view"**; the fraction never changes.
 
-**The legend is a control surface, not a caption.** Outlet rows toggle their layer (in sync with the
-Layers drawer); each **advantage band isolates** that band on the map (`Esc` clears). It filters rather
-than fades, so a hidden tract cannot be clicked through. Every row carries a live count, so the legend
-doubles as the distribution of the reading — and isolating a band deliberately does **not** change the
-reading, which the hint line states.
+### 2.7 Capability sweep
 
-**Responsive.** Below 1100 px the body collapses to a column, the map drops to 55 vh and the gutters
-hide (nothing is side-by-side to resize). The **fraction card and the spread band survive the collapse
-intact** — everything else may scroll.
+| Capability | Used? | Why |
+|---|---|---|
+| `kpi` (the fraction, demand) | **yes** | The protagonist; mono numerals |
+| `chart kind:"bar"` (the spread band fallback) | **yes** | Emits `categorySelect` natively, so the signature loop works without a new widget |
+| `table` (brand roll-up) | **yes** | Sort, row → zoom + flash, "set as ours" |
+| `carto` category chips (the bench) | **yes** | Three single-select rows with live counts |
+| `text` (derivation) | **yes** | The printed derivation is text with sources |
+| `upload` (`FileDataSource`) | **yes** | Stores and customers lanes, parsed locally |
+| `theme-switch` | **yes** | Light default, dark first-class |
+| map `tools.measure` + scale | **yes** | §2.4 |
+| `views` + `mapState` tabs | **no** | v1 used tabs as trade areas; here the trade area is a bench chip that recomputes the reading — tabs would read as pages |
+| `filter` / `query` builder | **no** | A free-form builder lets a user build an indefensible denominator the app cannot cite |
+| `timeslider` / `date-filter` | **no** | Registers are single-vintage; animating them would imply a market change that is a data-source change |
+| `draw`, `near-me`, `analysis`, `weighted-overlay`, `add-data` | **no** | Each invites a user-authored trade area or a scored site — the freedom this app withholds |
+| `layer-panel` widget | **no** | The standard cluster's Layers drawer is enough |
+| Huff / gravity, footfall, Retail MarketPlace leakage | **no** | §1.4 — no calibration data, no open visit counts, no licensed supply database |
+| `/analyze` Voronoi | **no** | "Closer to us" is the nearest-outlet method, computed as a tract rule; drawn polygons would look like territories |
+| Runtime "analyse this view" | **no** | Overpass answers 36–42 s with 502s at capacity (§4); registers are build-time extracts with vintages |
+| i18n / bilingual | **no** | Deliberately not used: English-only product decision |
+| Write-back | **no** | Nothing to write back; the export is the hand-over |
 
-### 2.2 Theme
+### 2.8 New-widget blocks — each ships with its fallback
 
-Structured `ThemeSpec`, **`mode: "light"`** *(revised 2026-08-06 — the proposal originally specified
-dark; building it and rendering both modes overturned that)*. Light wins on three counts: the diverging
-advantage ramp keeps its semantics in light and turns into **saturated alarm-orange on a dark basemap**;
-place names on Dark Matter become unreadable under a low-alpha fill, and a business reader navigates by
-place name; and the artefact is a **counter document** — a fraction with a printed derivation that
-leaves as a CSV or a PNG in a white deck. **Dark stays first-class** via `theme-switch` (better on a wall
-display or in a dim room), and an explicitly chosen basemap now survives a theme swap. Differentiation
-from the two light Marketing siblings is carried by the **silhouette**, which is what the design
-guideline asks for anyway. Full reasoning: `DESIGN-PROPOSAL.md` §6.
-
-`primary #2dd4bf` (instrument teal — *ours*, and nothing else) · `secondary #94a3b8` (theirs, deliberately
-inert — a competitor is not a threat colour) · `warning #f59e0b` (the contested band and the spread) ·
-`danger #f43f5e` (the fair-share gap) · app bg `#0b1220` · panel `#111a2b` · `fonts.scale "compact"` ·
-**mono override on `kpi`** so the fraction and the spread ticks align to one grid · motion `180 ms`,
-short and mechanical, because every animation here is a measurement changing.
-
-Basemap **keyless**: CARTO Dark Matter (dark) / Positron (light) from `OPEN_BASEMAPS`. Polygon fills
-alpha ≈ 40/255. **EN + AR/RTL is real, not decorative** — the Saudi binding serves genuine EN/AR layer
-pairs, so `lang-switch` swaps `layerId`.
-
-### 2.3 KPI cards
-
-Seven, all live `kpi`/`gauge` `stat: {field, op}` bound to shared `sourceId`s (`readings`, `demand`) so
-they update on every bench change **with no `connections`**:
-
-**Share %** (the fraction's headline) · **ours** (`mine_n`) · **in the market** (`all_n`) · **households in
-catchment** (`hh`) · **category demand $/yr** (`hh_usd`) · **positioned to win %** (radial `gauge`,
-thresholds 25/50) · **actually captured %** and **fair-share gap (pts)** — the last two greyed with an
-explicit *"needs your sales file"* note when no client book is bound.
-
-### 2.4 Charts & table
-
-- **The spread band** — the signature. A new `spread-band` widget (§10.3 block in `DESIGN-PROPOSAL.md`
-  §9) plotting the 24 precomputed readings with the active one marked; **named fallback: a `chart`
-  `kind:"bar"`** over the same `readings` source, which emits `categorySelect` natively so the signature
-  loop survives unchanged. **Ship the fallback on day one.**
-- **Brand table** — `AttributeTablePanel` over `brand_rollup`: `brand` · `outlets_n` · `share_pct` ·
-  `rank_n` · **`share_alt` ("under NAICS 445110")**. That last column is the thesis in one cell. Sortable,
-  per-column filter, row → `zoomTo` + `flash`, CSV/GeoJSON export.
-- **No second chart.** A chart rail would make this a chart-board and collide with
-  `financial-services_concentration-and-exposure-analyzer`.
-
-### 2.5 Capabilities to use
-
-- **`/analyze`** at build time: `centroids` on block groups; `nearest` twice per demand unit (nearest
-  ours, nearest competitor) → `adv_s`; `buffer` only to draw the ring catchments. **`voronoi` rejected**
-  (straight-line, ignores the road network, and `competitor-and-whitespace-map` owns it);
-  **`hexbin`/`hotspot` rejected** (density answers "where are they clustered", not "whose is it").
-- **Routing** — `@strata/plugin-routing` **OSRM `/table`** is the engine (verified keyless); computed at
-  build time, tiled by city, cached as columns. `fetchIsochrone` is **opt-in only** (needs self-hosted
-  Valhalla or keyed ORS).
-- **WIF `connections`** — 12 (§2.1 loop + register chips → filter map/table/spread + `setUrlParam`
-  deep-link + table `rowSelect` → `zoomTo`/`flash` + map `extentChange` → `showStatistics` +
-  `featureSelect` → `viewInTable`).
-- **`views` + `mapState`** — the catchment tabs. Each tab's `mapState.definitionExpression` **is** a
-  catchment definition, applied by the ViewsNode itself (no dependence on the pending `viewChange`
-  emitter).
-- **Deliberately NOT used:** `filter`/`query` (a free-form builder would let a user construct an
-  indefensible denominator the app cannot price), `date-filter`/`timeslider` (registers are
-  single-vintage; animating them would imply a market change that is really a data-source change),
-  `layer-panel`/`add-data`/`analysis`/`weighted-overlay`/`draw`/`near-me` (each invites a user-authored
-  catchment at runtime — the freedom this app deliberately withholds), `button`/`controller`
-  (`buttonClick` is a **Phase-2 pending emitter**). Full sweep: `DESIGN-PROPOSAL.md` §8.
-- **Composed export** — a board **PDF** (legend + scalebar + north-arrow + the printed derivation + the
-  spread table), a per-city **atlas**, CSV/GeoJSON, and `exportSpec` so the reading round-trips to ArcGIS.
-
----
+- **`spread-band`** — ticks on one share axis, hatched self-selecting group, hover preview, click adopt,
+  ←/→ step. **Fallback, shipped:** `chart kind:"bar"` over `readings`, sorted ascending, active bar in
+  `--spread`. The vanilla build draws the band as an SVG and keeps the bar chart as the no-JS fallback table.
+- **`ratio` KPI** — numerator and denominator each with a chip. **Fallback:** three `kpi`s in one card.
+- **Derivation block** — a printed assumption list bound to the adopted reading. **Fallback:** `text`.
 
 ## 3. Data sources
 
-All EPSG:4326 (reproject on ingest). Every California row below was `curl`'d on **2026-08-06**; the Saudi
-rows were read from the connected Strata Serve the same day. Full provenance, counts and traps:
-**`catchment-catalog-ca.json`** (16 external feeds, 13 verified-live).
+All EPSG:4326 (`outSR=4326` on every ArcGIS query). Every source was probed on **2026-11-01** (literal
+output in §4). Box `33.74,-118.30 → 33.92,-118.05`.
 
-| Role | California (open) | Saudi Arabia (client Strata Serve) | National / engine |
-|---|---|---|---|
-| **Supply register — the denominator** | Cal OES `Retail/FeatureServer/0` (**82,905**; `4451` = **13,363**, `445110` = **10,292**) · `Restaurants` (**85,109**) · `Hospitality` (**6,922**) · `Big_Box_Grocery_Stores/0` (**1,014**) · `CA_GasStations/0` (**9,617**) | `tabaqat/locations-and-points-of-interest` layer **14** Commercial Centres EN (**2,981**, source MODON) / **15** AR; also Banks, ATM Locations, Gas Stations, Hotels, High Scale POI | **OpenStreetMap via Overpass** — keyless, **current to the hour** (`timestamp_osm_base 2026-08-06T07:15:01Z`), carries `brand:wikidata` |
-| **Own network — the numerator** | client-supplied (CSV → `FileDataSource`, or a published FeatureServer). Public template ships **synthetic** own-outlets | client-supplied | — |
-| **Demand base** | Cal OES `CA_CensusTracts_2023/0` — **9,107 tracts, 164 fields** (`TOTHH_CY`, `MEDDI_CY`, `HINC0_CY`…`HINC200_CY`, `_FY` projections) | `tabaqat/census-and-statistics` | **Census TIGERweb** `Tracts_Blocks/MapServer` — keyless geometry, **block groups at layers 1/5/8/11** |
-| **Demand value ($)** | Caltrans `CHhqcore/Economic_Opportunity/0` (8,035 tracts — H+T burden haircut) | — | **BLS CEX** `CXUFOODHOMELB0101M` = **$6,224/CU (2024)**, $6,053 (2023), $5,703 (2022) — keyless |
-| **Travel cost** | Caltrans `CHhighway/Traffic_AADT/0` (**13,919** rows ≈ 6,960 stations — pass-by exposure only, *not* a catchment input) | — | **OSRM `/table`** (`router.project-osrm.org`) — verified real driving seconds |
-| **Access mode** | Caltrans `CHrailroad/CA_HQ_Transit_Areas/0` (**20,558**) — flags where a *driving* catchment understates the contested area | — | — |
-| **Catchment frame** | CAL FIRE `California_Incorporated_City_Boundaries/0` (**483**) · Geoportal `Boundaries/CA_Counties/FeatureServer/0` (field **`County`**, not `POLYGON_NM`) | `tabaqat/boundaries` | — |
-| **Reconciliation (aspirational)** | **CDTFA taxable sales** — `data.ca.gov` CKAN **403 / Cloudflare 1009**, re-verified 2026-08-06. City-level only, by **permit-holder city not store location** | — | — |
+| # | Role | Source · URL | Fields used | Vintage · cadence | Licence / terms | Empty state | Trap |
+|---|---|---|---|---|---|---|---|
+| R1 | Register 1 (all three categories) | **OpenStreetMap via Overpass** — `POST https://overpass-api.de/api/interpreter`, `nwr[shop=supermarket]`, `nwr[amenity=fast_food]`, `nwr[amenity=fuel]` in the box, `out tags center` | `name`, `brand`, `brand:wikidata`, `operator`, centre | `timestamp_osm_base` of the extract (minutely diffs); extracted at build | ODbL 1.0 — attribution, share-alike on the derived database | 0 elements → "no outlet in this register" | T1 |
+| R2 | Register 2 + 3 | **Overture Maps places**, release `2026-10-21.0` — `s3://overturemaps-us-west-2/release/2026-10-21.0/theme=places/type=place/*` (DuckDB, anonymous S3) | `id`, `names.primary`, `brand.names.primary`, `brand.wikidata`, `taxonomy.primary`, `operating_status`, `confidence`, geometry, `sources[1].dataset/license` | release id; monthly releases — check the bucket listing at build | per-row source licences CDLA-Permissive-2.0 / CC0-1.0 / Apache-2.0 | 0 rows → as R1 | T2–T5 |
+| D1 | Demand base | **Cal OES `CA_CensusTracts_2023`** — `https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/CA_CensusTracts_2023/FeatureServer/0` | `ID` (GEOID), `TOTHH_CY`, `TOTPOP_CY`, `MEDHINC_CY`, geometry | Esri current-year estimate, 2023 (`lastEditDate` 2023-10-30); static | **licence field blank**; Esri demographic enrichment republished by Cal OES — labelled on screen and in exports *"Esri 2023 estimate via Cal OES — licence not stated by the publisher"* | a tract with 0 households is drawn and counted as 0 | T8, T13 |
+| F1 | City frame | **CAL FIRE `California_Incorporated_City_Boundaries`** — `https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/California_Incorporated_City_Boundaries/FeatureServer/0` | `CITY`, `COUNTY`, geometry | layer edit 2025-02-26; static | public agency layer | unincorporated tract → no city (stated) | T14, T15 |
+| E1 | Drive time | **OSRM public demo** — `https://router.project-osrm.org/table/v1/driving/…?sources=…&destinations=…&annotations=duration` | `durations` | computed at build from OSM-derived roads; no SLA | public demo server (OSM data, ODbL); production self-hosts OSRM | `null` duration → tract not in the drive area | T9 |
+| M1 | $ multiplier, Grocery | **BLS CEX** `CXUFOODHOMELB0101M` (food at home, per consumer unit) — `https://api.bls.gov/publicAPI/v1/timeseries/data/CXUFOODHOMELB0101M` | latest annual `value` | **2025 $6,491** (2024 $6,224); annual | US public domain | — | T11 |
+| M2 | $ multiplier, Quick-service | **BLS CEX** `CXUFOODAWAYLB0101M` (food away from home — **all** restaurants, wider than limited-service; labelled) | as M1 | **2025 $4,142**; annual | public domain | — | T11 |
+| M3 | $ multiplier, Fuel | **BLS CEX** `CXUGASOILLB0101M` — **not used**: the latest year returns `"1"` | — | 2023 `"1"` · 2022 `"3120"` | — | Fuel $ = "no cited multiplier" | T10 |
+| G1 | Gated, labelled | **Census API** ACS 5-year / CBP — `https://api.census.gov/data/2023/acs/acs5` | — | **gated** (redirects to `missing_key.html`) | key required | the public-domain household alternative is unavailable keyless; D1 stays labelled | T12 |
 
-**CORS:** Cal OES + CAL FIRE hosted orgs are `*`; Caltrans and the state geoportal reflect the request
-Origin; Overpass, OSRM and BLS are open. Browser-direct, no proxy needed. Carry OSM (**ODbL, share-alike**),
-Cal OES/Esri-enrichment, BLS and OSRM attribution plus "no warranty".
+**Considered and not bound.** The Cal OES SafeGraph 2020 slices (Retail / Restaurants) — **licensed
+non-commercial**, so not a register in a sales tool. The Cal OES Big Box Grocery (1,014 statewide, 35 in the
+box) and CEC 2018 gas-station layers — published for **emergency-management use**, not under an open
+licence; not drawn, not a denominator. CDTFA taxable sales — city-level, by permit-holder city, and the
+portal's data endpoints answer 403 server-side. Caltrans AADT and transit layers — pass-by exposure, not a
+trade-area input.
 
-**The thesis holds in every category (all counts live, same bbox, 2026-08-06).** Building the app
-added two more categories to the original grocery finding:
+**Attribution line** (map and every export): *"© OpenStreetMap contributors (ODbL) · Overture Maps
+Foundation 2026-10-21.0 (CDLA-Permissive-2.0 and others per row) · Esri 2023 estimate via Cal OES (licence
+not stated) · CAL FIRE · OSRM (public demo) · US BLS"*.
 
-| Category | Registers (narrowest → widest) | Disagreement |
-|---|---|---|
-| **Grocery** | Big Box 35 · OSM 113 · NAICS 445110 323 · NAICS 4451 433 | **12.4×** |
-| **Restaurants** | OSM 664 · NAICS 722511 1,787 · NAICS 722 2,985 | **4.5×** |
-| **Fuel** | OSM 173 · CEC stations 277 · NAICS 4471 402 | **2.3×** |
+## 4. Verify — commands and literal responses
 
-⚠ **NAICS 722 is 2,985 rows and the service caps a page at 2,000.** An un-paged fetch returns exactly
-2,000 without complaint — a truncated denominator **inflates your share**. `fetchRegister` pages, and a
-regression assertion pins the 2,985.
+Run from a terminal before building. Responses below are **literal**, captured 2026-11-01 between 07:17Z and
+07:27Z (Python 3.12 `requests`, DuckDB 1.5.3, `User-Agent: strata-mk18-probe/1.0`, `Origin:
+http://localhost:8132`). The demand and frame probes page with `resultOffset` and assert the count.
 
-**Two catalogue corrections established by this research** — both recorded in
-`catchment-catalog-ca.json`:
+### 4.1 D1 — demand tracts (Cal OES 2023 enriched)
 
-1. **`api.census.gov` is now key-gated.** The sibling `real-estate_site-selection` catalog recorded it on
-   2026-07-28 as "keyless for low volume but a bare call redirected (302)". On **2026-08-06** that 302
-   resolves to an HTML page titled **"Missing Key"** — for `acs/acs5` *and* `cbp`, with and without `-L`.
-   The open redistributable demand fallback is gone unless the deployer registers a key, so the
-   **licensed** Cal OES enrichment is load-bearing; and **County Business Patterns is unavailable**,
-   removing the one authoritative public establishment count that could have adjudicated between the POI
-   registers. *That gap is the honest reason this app reports a spread instead of picking a winner.*
-2. **`Retail`, `Restaurants` and `Hospitality` are one file.** All three report layer name
-   **`CA_051220_WeeklyPatterns`**, the same 46 fields and the same `OBJECTID_1` quirk — category slices of
-   a single SafeGraph extract totalling **174,936 CA POI**. "NAICS 722 returns 0 rows" is true of the
-   *Retail* slice only; food service lives in `Restaurants` (**84,016** rows: 50,957 `722511` full-service,
-   16,638 `722513` limited-service).
-
-**The catalogue finding that justifies the design.** Of **2,340** services inventoried from
-`data_sources_ca.md`, **287** carry a catchment role and exactly **5 are supply registers** — all Cal OES,
-three of them slices of one 2020 file. *California's entire public ArcGIS estate contains one competitive
-register.* There is no second opinion inside the state's own holdings; the alternatives must be imported
-(OSM) or bought — which is exactly why a buyer cannot check the number they are given.
-
----
-
-## 4. Verify each URL first (terminal)
-
-```bash
-# ── The finding the whole app rests on: four defensible answers on identical ground ──────────
-B=https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services
-BBOX='{"xmin":-118.30,"ymin":33.74,"xmax":-118.05,"ymax":33.92,"spatialReference":{"wkid":4326}}'
-sg(){ curl -s -G "$B/Retail/FeatureServer/0/query" --data-urlencode "where=$1" \
-      --data-urlencode "geometry=$BBOX" --data-urlencode "geometryType=esriGeometryEnvelope" \
-      --data-urlencode "inSR=4326" --data-urlencode "spatialRel=esriSpatialRelIntersects" \
-      --data-urlencode "returnCountOnly=true" --data-urlencode "f=json"; }
-sg "naics_code='445110'"                                                  # → 323
-sg "naics_code LIKE '4451%'"                                              # → 433
-curl -s -X POST https://overpass-api.de/api/interpreter --data-urlencode \
- 'data=[out:json][timeout:110];(nwr["shop"="supermarket"](33.74,-118.30,33.92,-118.05););out tags center;' \
- | python3 -c "import json,sys;e=json.load(sys.stdin)['elements'];print(len(e),'osm;',sum(1 for x in e if x['tags'].get('brand')),'branded')"
-                                                                          # → 113 osm; 80 branded
-
-# ── Statewide register sizes ─────────────────────────────────────────────────────────────────
-q(){ curl -s -G "$1/query" --data-urlencode "where=${2:-1=1}" \
-     --data-urlencode "returnCountOnly=true" --data-urlencode "f=json"; }
-q "$B/Retail/FeatureServer/0"                       # 82905
-q "$B/Retail/FeatureServer/0" "naics_code LIKE '4451%'"   # 13363
-q "$B/Retail/FeatureServer/0" "naics_code='445110'"       # 10292
-q "$B/Restaurants/FeatureServer/0" "naics_code LIKE '722%'"  # 84016  ← food service DOES exist
-q "$B/Hospitality/FeatureServer/0"                  # 6922
-q "$B/Big_Box_Grocery_Stores/FeatureServer/0"       # 1014
-q "$B/CA_GasStations/FeatureServer/0"               # 9617
-
-# ── PROVE the three POI services are one file (same layer name, same OID quirk) ──────────────
-for s in Retail Restaurants Hospitality; do
-  curl -s "$B/$s/FeatureServer/0?f=json" | python3 -c \
-   "import json,sys;d=json.load(sys.stdin);print('$s',d['name'],d['objectIdField'],len(d['fields']))"
-done            # → all three: CA_051220_WeeklyPatterns  OBJECTID_1  46
-
-# ── Demand base + the missing spend column ───────────────────────────────────────────────────
-curl -s "$B/CA_CensusTracts_2023/FeatureServer/0?f=json" | python3 -c "
-import json,sys,re; d=json.load(sys.stdin); n=[f['name'] for f in d['fields']]
-print('tracts fields:',len(n)); print('spend cols:',[x for x in n if re.search(r'RET|SPEN|SALES|DEMAND|LEAK',x,re.I)])"
-                # → 164 fields · spend cols: []   ← there is NO consumer-spending column. Use BLS.
-q "$B/CA_CensusTracts_2023/FeatureServer/0"          # 9107
-
-# ── The $ multiplier (keyless) ───────────────────────────────────────────────────────────────
-curl -s https://api.bls.gov/publicAPI/v1/timeseries/data/CXUFOODHOMELB0101M \
- | python3 -c "import json,sys;s=json.load(sys.stdin)['Results']['series'][0]['data'];print([(r['year'],r['value']) for r in s])"
-                # → [('2024','6224'),('2023','6053'),('2022','5703')]
-
-# ── The routing engine (keyless) ─────────────────────────────────────────────────────────────
-curl -s "https://router.project-osrm.org/table/v1/driving/-118.2437,34.0522;-118.35,34.06;-118.15,34.10?sources=0&annotations=duration" \
- | python3 -c "import json,sys;print(json.load(sys.stdin)['durations'])"      # → [[0, 938.9, 800.3]]
-
-# ── The two blocked/gated feeds — CONFIRM, do not design around a guess ──────────────────────
-curl -s -o /dev/null -w "census acs: %{http_code}\n" -L "https://api.census.gov/data/2023/acs/acs5?get=NAME,B11001_001E&for=tract:*&in=state:06&in=county:037"
-                # → 200 but the BODY is an HTML page titled "Missing Key"  ← key now required
-curl -s -o /dev/null -w "data.ca.gov: %{http_code}\n" "https://data.ca.gov/api/3/action/package_search?q=taxable+sales"
-                # → 403 (Cloudflare 1009)
-
-# ── Frames ───────────────────────────────────────────────────────────────────────────────────
-q "https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/California_Incorporated_City_Boundaries/FeatureServer/0"   # 483
+```
+### tracts  2026-11-01T07:17:01Z
+GET https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/CA_CensusTracts_2023/FeatureServer/0?f=json HTTP 200 2379 ms acao *
+name 'CA_CensusTracts_2023' · objectIdField OBJECTID · maxRecordCount 2000 · geometryType esriGeometryPolygon
+box intersects: returnIdsOnly objectIdFieldName OBJECTID ids 357 · returnCountOnly 357
+  page offset 0: 357 rows
+paged rows 357 (= count 357: True)
 ```
 
-**Real field names that drive symbology / joins / KPIs.** SafeGraph slices: `safegraph_place_id`,
-`location_name`, `brands`, `top_category`, `sub_category`, **`naics_code` (a STRING)**, `street_address`,
-`city`, `postal_code` — **`objectIdField` is `OBJECTID_1`, not `OBJECTID`** (both columns exist; OID-keyed
-selection on the wrong one silently addresses the wrong rows). Enriched tracts: `ID`, `COUNTY_NAME`,
-`TOTHH_CY`, `TOTPOP_CY`, `MEDHINC_CY`, `MEDDI_CY`, `HINC0_CY`…`HINC200_CY`, `TOTHH_FY`. OSM: `shop`,
-`name`, `brand`, **`brand:wikidata`**, `operator`. Cities: `CITY`, `COUNTY`. Counties: **`County`**
-(mixed case) — not `POLYGON_NM`. Strata Serve Saudi: `nameen`/`namear`, `subtypeen`/`subtypear`,
-`addressen`/`addressar`, `fkregionid`.
+Field sample (outFields `OBJECTID,ID,NAME,COUNTY_NAME,TOTHH_CY,TOTPOP_CY,MEDHINC_CY`): `{"OBJECTID": 5418, "ID":
+"06037291110", "NAME": "2911.1", "COUNTY_NAME": "Los Angeles County", "TOTHH_CY": 1300, "TOTPOP_CY": 4146,
+"MEDHINC_CY": 55951}`; layer `lastEditDate` 1698687345960 (2023-10-30). Of the 357 tracts, **312** have their
+centroid in the box (Σ `TOTHH_CY` **430,937**) — the demand units (T8).
 
-**Traps that bite (all observed, not assumed).**
+### 4.2 F1 — city frame
+
+```
+### cities  2026-11-01T07:17:15Z
+GET https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/California_Incorporated_City_Boundaries/FeatureServer/0?f=json HTTP 200 2103 ms acao *
+name 'City Boundaries' · objectIdField OBJECTID · maxRecordCount 2000 · geometryType esriGeometryPolygon
+box intersects: returnIdsOnly objectIdFieldName OBJECTID ids 21 · returnCountOnly 21
+  page offset 0 (resultRecordCount 2000, no generalisation): requests.exceptions.SSLError … SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol')   ← T15
+(retry with geometryPrecision=6, maxAllowableOffset=0.00002, resultRecordCount=500)
+### cities  2026-11-01T07:17:35Z
+GET https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/California_Incorporated_City_Boundaries/FeatureServer/0?f=json HTTP 200 1685 ms acao *
+name 'City Boundaries' · objectIdField OBJECTID · maxRecordCount 2000 · geometryType esriGeometryPolygon
+box intersects: returnIdsOnly objectIdFieldName OBJECTID ids 21 · returnCountOnly 21
+  page offset 0: 21 rows
+paged rows 21 (= count 21: True)
+```
+
+Field sample: `{"OBJECTID": 18, "COUNTY": "Los Angeles", "CITY": "Artesia", …}`. The 21 cities intersecting
+the box: Artesia · Bellflower · Carson · Cerritos · Compton · Cypress · Downey · Gardena · Hawaiian Gardens ·
+La Palma · Lakewood · Long Beach · Los Alamitos · Los Angeles · Lynwood · Norwalk · Paramount · Santa Fe
+Springs · Seal Beach · Signal Hill · South Gate.
+
+### 4.3 R1 — OpenStreetMap via Overpass (the box)
+
+```
+osm_grocery HTTP 200 ms 36392 acao * at 2026-11-01T07:18:16Z base 2026-11-01T07:16:39Z els 114 · brand:wikidata 79
+osm_qsr HTTP 502 ms 787 at 2026-11-01T07:18:17Z '# 502 Gateway Timeout\n\nThis Overpass API server is currently at capacity. All query worker'
+osm_qsr HTTP 200 ms 41675 acao * at 2026-11-01T07:19:02Z base 2026-11-01T07:17:39Z els 655 · brand:wikidata 478
+osm_fuel HTTP 200 ms 39718 acao * at 2026-11-01T07:19:42Z base 2026-11-01T07:18:46Z els 173 · brand:wikidata 132
+```
+
+### 4.4 R2 — Overture places, release 2026-10-21.0 (the box)
+
+```
+### overture  2026-11-01T07:19:50Z  release list HTTP 200 acao None → ['2026-09-23.0', '2026-09-23.1', '2026-10-21.0']
+overture 2026-10-21.0 DuckDB 1.5.3 39 s rows 1188
+  by cat×status {('grocery_store', 'open'): 281, ('fast_food_restaurant', 'open'): 363, ('gas_station', None): 77, ('gas_station', 'open'): 330, ('fast_food_restaurant', None): 49, ('grocery_store', None): 63, ('grocery_store', 'permanently_closed'): 12, ('fast_food_restaurant', 'permanently_closed'): 10, ('gas_station', 'permanently_closed'): 3}
+```
+
+Stand-in rows in Overture (literal, `name | brand | brand.wikidata | operating_status | confidence |
+first source`) — Vons, grocery_store: `VONS | None | None | None 0.77 Foursquare` · `Vons | Vons | None |
+open 0.99 meta` ×1, `open 0.96 meta` ×6, `None 1.0 meta` ×1 · `Vons Santa Fe Springs Ca | None | None | None
+0.7 meta` → **10** after folding. Del Taco, fast_food_restaurant: **17** rows `Del Taco | None | None | open
+0.96–0.99` (DAC ×16, BrightQuery ×1). Chevron, gas_station: `brand.wikidata = Q319642` on **10**; by name
+after folding **57** (incl. 13 `Chevron Station <city>` rows from the Microsoft source alongside the
+`Chevron` rows from meta — T5).
+
+### 4.5 E1, M1–M3, G1 — router, multipliers, the gated feed
+
+```
+OSRM /table (build-time, per category × register, sources = our stores, destinations = tract centroids)
+  OSRM grocery:osm: 9 sources × 312 units in 2 requests (url ≤ 2150 chars)
+  OSRM grocery:ov: 10 sources × 312 units in 2 requests (url ≤ 2196 chars)
+  OSRM grocery:ov70: 10 sources × 312 units in 2 requests (url ≤ 2196 chars)
+  OSRM qsr:osm: 15 sources × 312 units in 2 requests (url ≤ 2428 chars)
+  OSRM qsr:ov: 17 sources × 312 units in 2 requests (url ≤ 2524 chars)
+  OSRM qsr:ov70: 17 sources × 312 units in 2 requests (url ≤ 2524 chars)
+  OSRM fuel:osm: 31 sources × 312 units in 2 requests (url ≤ 3196 chars)
+  OSRM fuel:ov (57 sources, 183 destinations per chunk) → KeyError: 'durations'   ← T9, re-run chunked:
+  OSRM fuel:ov#0: 40 sources × 312 units in 2 requests (url ≤ 3628 chars)
+  OSRM fuel:ov#40: 17 sources × 312 units in 2 requests (url ≤ 2524 chars)
+  OSRM fuel:ov70#0: 40 sources × 312 units in 2 requests (url ≤ 3628 chars)
+  OSRM fuel:ov70#40: 16 sources × 312 units in 2 requests (url ≤ 2476 chars)
+BLS  CXUFOODHOMELB0101M  [('2025', '6491'), ('2024', '6224'), ('2023', '6053')] HTTP 200 0.84 s
+BLS  CXUFOODAWAYLB0101M  [('2025', '4142'), ('2024', '3945'), ('2023', '3933')] HTTP 200 8.82 s
+BLS  CXUGASOILLB0101M    [('2023', '1'), ('2022', '3120'), ('2021', '2148')]    HTTP 200 0.50 s
+census acs5: HTTP 200 final https://api.census.gov/data/missing_key.html          (2026-11-01T07:27:03Z)
+```
+
+### 4.6 The computed readings — every grid the app ships (the headline numbers)
+
+Units **312 tracts by centroid in the box · Σ `TOTHH_CY` 430,937**. Columns: register · method · ours of
+all = share · tracts · households · positioned (households nearer to us). Literal output of the build's
+reading function on the extracts above:
+
+```
+  OSM fold: 1 keys folded
+  Overture fold (grocery_store, minconf None): 4 keys folded
+  Overture fold (grocery_store, minconf 0.7): 3 keys folded
+=== grocery · stand-in Vons (Q7941609)
+[osm] OSM shop=supermarket · timestamp_osm_base 2026-11-01T07:16:39Z: outlets 114 · ours 9 (by wikidata 9) · outlet share 7.9 % · unidentified 1
+   osm   3 mi            9 of   84 =  10.7 % · tracts 200 · hh 298,231 · positioned 11 %
+   osm   5 mi            9 of  108 =   8.3 % · tracts 289 · hh 403,930 · positioned 8 %
+   osm   10 min          9 of   97 =   9.3 % · tracts 236 · hh 346,765 · positioned 9 %
+   osm   15 min          9 of  111 =   8.1 % · tracts 309 · hh 426,824 · positioned 8 %
+   osm   Closer to us    6 of    9 =  66.7 % · tracts  19 · hh  32,431 · positioned 100 %
+   osm   City            9 of   63 =  14.3 % · tracts 139 · hh 212,608 · positioned 14 %
+   our cities (4): ['Gardena', 'Lakewood', 'Long Beach', 'Los Alamitos']
+[ov] Overture grocery_store (not permanently closed) · release 2026-10-21.0: outlets 344 · ours 10 (by wikidata 0) · outlet share 2.9 % · unidentified 0
+   ov    3 mi            9 of  191 =   4.7 % · tracts 205 · hh 297,587 · positioned 9 %
+   ov    5 mi            9 of  306 =   2.9 % · tracts 298 · hh 413,131 · positioned 6 %
+   ov    10 min          9 of  252 =   3.6 % · tracts 253 · hh 362,030 · positioned 7 %
+   ov    15 min          9 of  327 =   2.8 % · tracts 311 · hh 430,936 · positioned 6 %
+   ov    Closer to us    7 of   10 =  70.0 % · tracts  16 · hh  25,688 · positioned 100 %
+   ov    City            8 of  152 =   5.3 % · tracts 167 · hh 242,637 · positioned 10 %
+[ov70] Overture grocery_store · confidence ≥ 0.7 · release 2026-10-21.0: outlets 268 · ours 10 (by wikidata 0) · outlet share 3.7 % · unidentified 0
+   ov70  3 mi            9 of  142 =   6.3 % · tracts 205 · hh 297,587 · positioned 13 %
+   ov70  5 mi            9 of  237 =   3.8 % · tracts 298 · hh 413,131 · positioned 9 %
+   ov70  10 min          9 of  195 =   4.6 % · tracts 253 · hh 362,030 · positioned 11 %
+   ov70  15 min          9 of  253 =   3.6 % · tracts 311 · hh 430,936 · positioned 9 %
+   ov70  Closer to us    7 of    9 =  77.8 % · tracts  25 · hh  38,478 · positioned 100 %
+   ov70  City            8 of  115 =   7.0 % · tracts 167 · hh 242,637 · positioned 15 %
+   SPREAD all 18 readings: 2.8 % (ov·drive15) → 77.8 % (ov70·closer) = 28.3×
+   SPREAD excl. 'closer' 15: 2.8 % (ov·drive15) → 14.3 % (osm·city) = 5.2×
+  Overture fold (grocery_store, minconf None): 4 keys folded
+  OSM fold: 1 keys folded
+  Overture fold (fast_food_restaurant, minconf None): 5 keys folded
+  Overture fold (fast_food_restaurant, minconf 0.7): 5 keys folded
+=== qsr · stand-in Del Taco (Q1183818)
+[osm] OSM amenity=fast_food · timestamp_osm_base 2026-11-01T07:17:39Z: outlets 655 · ours 15 (by wikidata 15) · outlet share 2.3 % · unidentified 27
+   osm   3 mi           13 of  607 =   2.1 % · tracts 280 · hh 398,745 · positioned 3 %
+   osm   5 mi           13 of  630 =   2.1 % · tracts 312 · hh 430,937 · positioned 2 %
+   osm   10 min         13 of  623 =   2.1 % · tracts 306 · hh 423,405 · positioned 2 %
+   osm   15 min         13 of  628 =   2.1 % · tracts 311 · hh 430,936 · positioned 2 %
+   osm   Closer to us    4 of   11 =  36.4 % · tracts   6 · hh  10,093 · positioned 100 %
+   osm   City           13 of  467 =   2.8 % · tracts 224 · hh 320,999 · positioned 3 %
+   our cities (9): ['Artesia', 'Bellflower', 'Carson', 'Lakewood', 'Long Beach', 'Los Angeles', 'Norwalk', 'Santa Fe Springs', 'Seal Beach']
+[ov] Overture fast_food_restaurant (not permanently closed) · release 2026-10-21.0: outlets 412 · ours 17 (by wikidata 0) · outlet share 4.1 % · unidentified 1
+   ov    3 mi           15 of  389 =   3.9 % · tracts 308 · hh 427,344 · positioned 3 %
+   ov    5 mi           15 of  394 =   3.8 % · tracts 312 · hh 430,937 · positioned 3 %
+   ov    10 min         14 of  387 =   3.6 % · tracts 308 · hh 425,501 · positioned 3 %
+   ov    15 min         15 of  394 =   3.8 % · tracts 312 · hh 430,937 · positioned 3 %
+   ov    Closer to us    4 of    6 =  66.7 % · tracts  10 · hh  14,615 · positioned 100 %
+   ov    City           15 of  319 =   4.7 % · tracts 248 · hh 348,171 · positioned 4 %
+[ov70] Overture fast_food_restaurant · confidence ≥ 0.7 · release 2026-10-21.0: outlets 392 · ours 17 (by wikidata 0) · outlet share 4.3 % · unidentified 0
+   ov70  3 mi           15 of  370 =   4.1 % · tracts 308 · hh 427,344 · positioned 4 %
+   ov70  5 mi           15 of  375 =   4.0 % · tracts 312 · hh 430,937 · positioned 4 %
+   ov70  10 min         14 of  368 =   3.8 % · tracts 308 · hh 425,501 · positioned 4 %
+   ov70  15 min         15 of  375 =   4.0 % · tracts 312 · hh 430,937 · positioned 4 %
+   ov70  Closer to us    5 of    8 =  62.5 % · tracts  11 · hh  17,181 · positioned 100 %
+   ov70  City           15 of  302 =   5.0 % · tracts 248 · hh 348,171 · positioned 5 %
+   SPREAD all 18 readings: 2.1 % (osm·ring5) → 66.7 % (ov·closer) = 32.3×
+   SPREAD excl. 'closer' 15: 2.1 % (osm·ring5) → 5.0 % (ov70·city) = 2.4×
+  Overture fold (fast_food_restaurant, minconf None): 5 keys folded
+  OSM fold: 3 keys folded
+  Overture fold (gas_station, minconf None): 24 keys folded
+  Overture fold (gas_station, minconf 0.7): 18 keys folded
+=== fuel · stand-in Chevron (Q319642)
+[osm] OSM amenity=fuel · timestamp_osm_base 2026-11-01T07:18:46Z: outlets 173 · ours 31 (by wikidata 29) · outlet share 17.9 % · unidentified 22
+   osm   3 mi           28 of  164 =  17.1 % · tracts 312 · hh 430,937 · positioned 20 %
+   osm   5 mi           28 of  164 =  17.1 % · tracts 312 · hh 430,937 · positioned 20 %
+   osm   10 min         28 of  162 =  17.3 % · tracts 311 · hh 430,936 · positioned 20 %
+   osm   15 min         28 of  164 =  17.1 % · tracts 312 · hh 430,937 · positioned 20 %
+   osm   Closer to us   15 of   23 =  65.2 % · tracts  62 · hh  87,679 · positioned 100 %
+   osm   City           28 of  140 =  20.0 % · tracts 265 · hh 370,894 · positioned 21 %
+   our cities (10): ['Bellflower', 'Carson', 'Cerritos', 'Compton', 'Lakewood', 'Long Beach', 'Los Angeles', 'Norwalk', 'Paramount', 'Seal Beach']
+[ov] Overture gas_station (not permanently closed) · release 2026-10-21.0: outlets 407 · ours 57 (by wikidata 10) · outlet share 14.0 % · unidentified 0
+   ov    3 mi           52 of  389 =  13.4 % · tracts 312 · hh 430,937 · positioned 17 %
+   ov    5 mi           52 of  389 =  13.4 % · tracts 312 · hh 430,937 · positioned 17 %
+   ov    10 min         51 of  384 =  13.3 % · tracts 311 · hh 430,936 · positioned 17 %
+   ov    15 min         52 of  389 =  13.4 % · tracts 312 · hh 430,937 · positioned 17 %
+   ov    Closer to us   27 of   58 =  46.6 % · tracts  51 · hh  71,297 · positioned 100 %
+   ov    City           50 of  357 =  14.0 % · tracts 282 · hh 394,814 · positioned 17 %
+[ov70] Overture gas_station · confidence ≥ 0.7 · release 2026-10-21.0: outlets 340 · ours 56 (by wikidata 10) · outlet share 16.5 % · unidentified 0
+   ov70  3 mi           51 of  324 =  15.7 % · tracts 312 · hh 430,937 · positioned 17 %
+   ov70  5 mi           51 of  324 =  15.7 % · tracts 312 · hh 430,937 · positioned 17 %
+   ov70  10 min         50 of  321 =  15.6 % · tracts 311 · hh 430,936 · positioned 17 %
+   ov70  15 min         51 of  324 =  15.7 % · tracts 312 · hh 430,937 · positioned 17 %
+   ov70  Closer to us   27 of   53 =  50.9 % · tracts  53 · hh  74,014 · positioned 100 %
+   ov70  City           49 of  297 =  16.5 % · tracts 282 · hh 394,814 · positioned 18 %
+   SPREAD all 18 readings: 13.3 % (ov·drive10) → 65.2 % (osm·closer) = 4.9×
+   SPREAD excl. 'closer' 15: 13.3 % (ov·drive10) → 20.0 % (osm·city) = 1.5×
+  Overture fold (gas_station, minconf None): 24 keys folded
+```
+
+The `SPREAD` lines count the six methods above (18 readings, 15 without "closer to us"); the three **Whole
+box** readings below make it 21 / 18 per category and move neither extreme.
+
+**Whole box** (all outlets in the box, all 312 tracts, 430,937 households):
+
+```
+grocery  osm   9 of 114 =  7.9 %   ov  10 of 344 =  2.9 %   ov70  10 of 268 =  3.7 %
+qsr      osm  15 of 655 =  2.3 %   ov  17 of 412 =  4.1 %   ov70  17 of 392 =  4.3 %
+fuel     osm  31 of 173 = 17.9 %   ov  57 of 407 = 14.0 %   ov70  56 of 340 = 16.5 %
+```
+
+**Brand tables (OSM box, top 10, same-ground = Overture by the folded-prefix rule):**
+
+```
+   BRANDS grocery OSM 114 | Overture 344
+     food 4 less        OSM   9 ( 7.9 %) | same ground Overture  10 ( 2.9 %)
+     vons               OSM   9 ( 7.9 %) | same ground Overture  10 ( 2.9 %)
+     ralphs             OSM   8 ( 7.0 %) | same ground Overture   9 ( 2.6 %)
+     walmart            OSM   7 ( 6.1 %) | same ground Overture   2 ( 0.6 %)
+     smart and final    OSM   6 ( 5.3 %) | same ground Overture   5 ( 1.5 %)
+     aldi               OSM   6 ( 5.3 %) | same ground Overture   4 ( 1.2 %)
+     northgate          OSM   6 ( 5.3 %) | same ground Overture   6 ( 1.7 %)
+     sprouts farmers    OSM   5 ( 4.4 %) | same ground Overture   2 ( 0.6 %)
+     stater bros        OSM   5 ( 4.4 %) | same ground Overture   5 ( 1.5 %)
+     trader joes        OSM   4 ( 3.5 %) | same ground Overture   1 ( 0.3 %)
+   BRANDS qsr OSM 655 | Overture 412
+     mcdonalds          OSM  45 ( 6.9 %) | same ground Overture  48 (11.7 %)
+     jack in the box    OSM  38 ( 5.8 %) | same ground Overture  43 (10.4 %)
+     subway             OSM  32 ( 4.9 %) | same ground Overture   3 ( 0.7 %)
+     carls jr           OSM  24 ( 3.7 %) | same ground Overture  20 ( 4.9 %)
+     taco bell          OSM  23 ( 3.5 %) | same ground Overture  32 ( 7.8 %)
+     el pollo loco      OSM  21 ( 3.2 %) | same ground Overture  11 ( 2.7 %)
+     wingstop           OSM  16 ( 2.4 %) | same ground Overture   6 ( 1.5 %)
+     popeyes            OSM  15 ( 2.3 %) | same ground Overture  16 ( 3.9 %)
+     del taco           OSM  15 ( 2.3 %) | same ground Overture  17 ( 4.1 %)
+     kfc                OSM  15 ( 2.3 %) | same ground Overture  14 ( 3.4 %)
+   BRANDS fuel OSM 173 | Overture 407
+     chevron            OSM  31 (17.9 %) | same ground Overture  57 (14.0 %)
+     arco               OSM  25 (14.5 %) | same ground Overture  48 (11.8 %)
+     76                 OSM  24 (13.9 %) | same ground Overture  78 (19.2 %)
+     shell              OSM  19 (11.0 %) | same ground Overture  35 ( 8.6 %)
+     mobil              OSM  19 (11.0 %) | same ground Overture  13 ( 3.2 %)
+     usa gas            OSM   4 ( 2.3 %) | same ground Overture   0 ( 0.0 %)
+     valero             OSM   3 ( 1.7 %) | same ground Overture   4 ( 1.0 %)
+     vons               OSM   3 ( 1.7 %) | same ground Overture   3 ( 0.7 %)
+     costco             OSM   3 ( 1.7 %) | same ground Overture   0 ( 0.0 %)
+     7 eleven           OSM   3 ( 1.7 %) | same ground Overture   0 ( 0.0 %)
+```
+
+**The statements the app prints (§2 demo moments):**
+
+- **Grocery, default OSM · 3 mi:** *"9 of 84 = 10.7 % · 200 tracts · 298,231 households · 11 % nearer to us."*
+- **Register switch at 3 mi:** OSM 9/84 = **10.7 %** → Overture 9/191 = **4.7 %** (**2.3×**, numerator
+  unchanged) → Overture ≥ 0.7 9/142 = 6.3 %.
+- **Spread (Grocery, 18 readings that do not select on us):** **2.8 % (Overture · 15 min) → 14.3 % (OSM ·
+  City) = 5.2×**; self-selecting "closer to us": 66.7 % (OSM) · 70.0 % (Overture) · 77.8 % (Overture ≥ 0.7).
+- **Before any trade area (Whole box):** 7.9 % (OSM, 9 of 114) vs 2.9 % (Overture, 10 of 344) = **2.7×**, the
+  numerator moving with the register (9 vs 10) — §1.5's figure, unchanged on 2026-11-01.
+- **Quick-service:** spread 2.1 % (OSM · 5 mi) → 5.0 % (Overture ≥ 0.7 · City) = **2.4×** — *and the order
+  flips*: the stand-in is **larger** in Overture (17 of 412) than in OSM (15 of 655).
+- **Fuel:** spread 13.3 % (Overture · 10 min) → 20.0 % (OSM · City) = **1.5×**; a 31-station network's 3-mile
+  ring already covers all 312 tracts, so the ring chips collapse onto the whole box — said on the card as
+  *"this ring covers the whole market box"*.
+- **Dollar demand (assumption):** Grocery 3 mi 298,231 × $6,491 = **$1,935,817,421 / yr** (shown "$1.94 B");
+  Quick-service OSM · 3 mi 398,745 × $4,142 = $1,651,601,790; Fuel — no cited multiplier.
+
+**Traps (numbered, all observed on 2026-11-01 unless dated).**
 
 | # | Trap |
 |---|---|
-| C1 | **`objectIdField` = `OBJECTID_1`** on all three SafeGraph slices, though an `OBJECTID` column also exists |
-| C2 | **`naics_code` is `esriFieldTypeString`** — `naics_code = 445110` errors; use `LIKE '4451%'` or cast |
-| C3 | **Every visit column is 19 Apr – 9 May 2020** (`Visits04_19_2020`…`Visits5_9_2020`, inconsistently zero-padded). Quarantine or drop — never a footfall claim |
-| C4 | **`Retail` has no food service** (NAICS 722 → 0); it lives in `Restaurants`. Three services, one file |
-| C5 | **The enriched tract layer has no spending column** — 164 fields, zero matching `RET\|SPEN\|SALES`. Any $ figure must come from BLS CEX and be printed as an assumption |
-| C6 | **BLS CEX is per CONSUMER UNIT, nationally** — CU ≠ household, and it is not a California figure. v1 API caps at 25 queries/day: cache as a build constant |
-| C7 | **OSRM is the public demo** — no SLA, driving-only, and a matrix is O(sources×destinations). Build-time, tiled, cached; self-host for production |
-| C8 | **Overpass 504s on a full-county bbox** — tile by city |
-| C9 | **OSM brand coverage ≈ 71 %** — state brand shares over *tagged* outlets, never over all |
-| C10 | **`api.census.gov` now requires a key**; **`data.ca.gov` returns 403/1009** |
-| C11 | **Tracts must be areally apportioned** into a catchment, never counted whole, or a straddling tract donates all its households to one side |
-| C12 | **Caltrans AADT fields are Strings and every station is duplicated 2×**; geometry is wkid 2875 — request `outSR=4326` |
-| C13 | **Strata Serve Saudi layers are `esriGeometryMultipoint`**, `displayField` is `namear`, and EN/AR are **separate layers** — `lang-switch` must swap `layerId` |
-| C14 | **`CA_Counties` name column is `County`**, not `POLYGON_NM` — bind the wrong one and every group-by silently splits |
+| T1 | **Overpass answers 502 "at capacity"** and 36–42 s per served query (`osm_qsr` 502 then 200 after a 3 s backoff). Extract at build with exponential backoff; never at page load |
+| T2 | **Overture has no `categories` column** (`Binder Error: Referenced table "categories" not found`, 2026-10-28) — filter on `taxonomy.primary`; there is no `supermarket` value — grocery is `grocery_store` |
+| T3 | **`operating_status` is NULL on 63 of 356 grocery rows** (77 of 410 gas, 49 of 422 fast food); "not permanently closed" keeps them — stated in the filter text |
+| T4 | **Overture `brand.wikidata` is empty for the grocery and QSR stand-ins** (0 of 10, 0 of 17) — the stand-in is matched by folded name in Overture and by wikidata in OSM; both rules print in the derivation |
+| T5 | **Overture duplicates are likely**: 13 `Chevron Station <city>` rows (Microsoft source) alongside the `Chevron` rows (meta) for the same towns — Overture's own guide warns of duplicates; not verified one by one. Not removed; the ≥ 0.7 register is the stated relative filter |
+| T6 | **Apostrophe variants split a brand**: "Carl's Jr" keys as `carls jr` ×18 and `carl s jr` ×2 in Overture unless every apostrophe form is dropped (§2.6 rule → 20) |
+| T7 | **Cross-register names differ**: OSM "Popeyes" vs Overture "Popeyes Louisiana Kitchen" — the exact key gives 0 on the same-ground column; the prefix rule gives 16 (the grocery table has one more such pair) |
+| T8 | **Tracts intersecting the box (357) ≠ tracts centred in it (312)** — counting the 45 edge tracts would add households whose outlets were never fetched. Units are centroid-in-box; whole tracts, not apportioned (honest limit) |
+| T9 | **OSRM public `/table` rejects long URLs** (n 500 → 414 at MK.03; n 300 → 200) and failed at 57 sources + 183 destinations here — chunk to ≤ 40 sources and ≤ 240 coordinates per request; one request per second |
+| T10 | **BLS `CXUGASOILLB0101M` returns `"1"` for 2023** — an unusable value is not a multiplier; Fuel shows no $ figure |
+| T11 | **BLS CEX is national and per consumer unit**, not per California household; the v1 public API allows 25 queries a day — a build constant with series id and year |
+| T12 | **Census API is key-gated** (`missing_key.html`) — the public-domain household count is not reachable keyless; D1 is used, labelled |
+| T13 | **D1's licence field is blank** and the layer is an Esri enrichment republished by Cal OES — labelled in About, the derivation and every export |
+| T14 | **The cities layer is named `City Boundaries`**, not its service name; the name field is `CITY` |
+| T15 | **Un-generalised city polygons drop the TLS connection** (`SSLEOFError` on a 2,000-row geojson page) — request `geometryPrecision=6`, `maxAllowableOffset=0.00002`, 500-row pages |
+| T16 | **"Closer to us" is self-selecting** (66.7–77.8 % for grocery) — never in the headline ratio |
+| T17 | **A dense network's ring covers the market** (Chevron 3 mi = all 312 tracts) — the ring and the whole box give the same reading; say so rather than show a fake spread |
 
----
+## 5. Build steps — the house vanilla pattern
 
-## Guided wizard — **the prompts that assign the app's defaults**
+The house pattern of `strata/docs/guide/building-apps.md` §1 — no bundler, no npm dependencies, MapLibre from
+a CDN, the map controls vendored. Port **8132** (the app's server; a busy port steps up to 8138, 8139 stays
+spare); nothing else listens. The rebuild's comparison against the previous version (§6) serves that version
+on **8133**.
 
-Claude runs this like an ArcGIS Instant-App wizard: ask each group, **apply the default so "accept all"
-builds a complete app**, confirm a one-line summary, then run §5. Launch with
-`/recipe marketing_catchment-and-market-share-analyzer`. Every answer *sets an application default* baked
-into `layers.json` / the `AppLayout`.
+### 5.0 Guided wizard — the answers that set the defaults
 
-| # | Wizard question | Options → **default** | The default it assigns |
-|---|---|---|---|
-| 1 · App | Title & as-of date? | free text → **"Catchment & Market-Share Analyzer"**, today | header title + `strata:notes.asOf` |
-| 2 · Market | Which market? | **Long Beach–Torrance (CA demo)** · a CA county/city · Riyadh (Strata Serve) · my own extent | initial extent, which registers load, which frame layer |
-| 3 · Category | What are you selling? | **Grocery** · convenience · fuel · restaurants · banking · commercial centres | the NAICS/`shop` rules behind each register chip |
-| 4 · **Default register** | **Which register is the denominator on first render?** | **OSM (current, keyless)** · SafeGraph 445110 · SafeGraph 4451 · Big box · my own list | the chip selected at load — *and the app tells the user this is a choice* |
-| 5 · Own network | Your outlets? | **sample synthetic** · CSV upload · my FeatureServer URL | the `owner='mine'` rows + the teal renderer |
-| 6 · Sales book | Do you have sales or customers by store? | **no → position-only mode** · CSV upload · FeatureServer | whether `captured_pct`/`gap_pts` render live or greyed with "needs your sales file" |
-| 7 · Catchments | Which definitions on the bench? `[multi]` | 3 mi · 5 mi · 10 min · 15 min · closer-to-me · city → **all six** | the `views` tabs and the size of the spread (registers × catchments) |
-| 8 · Demand weight | Weight demand by? | **households** · households × BLS CEX $ · disposable income | the `hh`/`hh_usd` KPI pair and the derivation block |
-| 9 · Routing | Travel-time engine? | **public OSRM (demo, rate-limited)** · self-hosted OSRM endpoint · straight-line only | whether `t_s_*` columns are network or haversine — stamped on screen either way |
-| 10 · Census key | Have a Census API key? | **no → licensed Cal OES enrichment** · paste key → open ACS | which demand source binds, and which caveat prints |
-| 11 · Report/Theme | Board report? · theme/language? | **board PDF + per-city atlas** ; **dark / EN** · light · EN+AR (RTL) | wires `/export report` + atlas; `ThemeSpec` mode + `lang-switch` |
-
-**Then:** Claude echoes *"Long Beach–Torrance · grocery · OSM denominator · sample own network ·
-position-only (no sales book) · all six catchments · households × BLS CEX · public OSRM · Cal OES
-enrichment · board PDF · dark/EN"* and, on confirmation, runs §5 — so the app opens **fully configured**.
-
----
-
-## 5. Prompt-script (run in order)
-
-```
-A. /new-app — a "Catchment & Market-Share Analyzer" open-design app ("ratio-bench", see
-   DESIGN-PROPOSAL.md §3–§6). Dark ThemeSpec: primary #2dd4bf, secondary #94a3b8, warning #f59e0b,
-   danger #f43f5e, app-bg #0b1220, fonts.scale compact, mono override on kpi, motion 180ms.
-   App-shell: header (title + category/market pickers + lang-switch + theme-switch), footer
-   (attribution + share), splash stating the thesis. Install deps + give me the run command.
-
-B. Build `outlets` — the union of the registers WITH PROVENANCE. /convert each into EPSG:4326
-   GeoParquet, adding a `register` + `register_label` + `vintage` column to every row:
-     • OSM via Overpass, tiled by city (shop=supermarket), keep name/brand/brand:wikidata
-     • Cal OES Retail naics_code='445110'   (mind OBJECTID_1, and naics_code is a STRING)
-     • Cal OES Retail naics_code LIKE '4451%'
-     • Cal OES Big_Box_Grocery_Stores       (City_1, not City; maxRecordCount 1000 — page it)
-   DROP every Visits* / total_visits / daily_average column at convert time. Mark the client's own
-   rows owner='mine' (sample synthetic if none supplied), all others owner='theirs'.
-   /publish to Strata Serve (folder=california, service=catchment).
-
-C. Build `demand`. /add-data Census TIGERweb block groups (layer 1, ACS-2025 vintage — RECORD the
-   layer id) for the market; join Cal OES CA_CensusTracts_2023 TOTHH_CY/MEDDI_CY by GEOID and
-   AREALLY APPORTION tracts to block groups. /analyze centroids → one point per block group.
-   Then the travel columns, at BUILD TIME, tiled by city and cached:
-     • OSRM /table from each block-group centroid to every outlet → t_s_mine (min over owner='mine')
-       and t_s_best_comp (min over owner='theirs'); adv_s = t_s_mine − t_s_best_comp
-     • haversine d_km_mine via /analyze nearest (the straight-line fallback + the ring catchments)
-     • hh_usd = hh × 6224   (BLS CXUFOODHOMELB0101M, 2024 — store the series id and vintage as
-       columns, not as a code constant, so the derivation block can print them)
-   /publish.
-
-D. Build `readings` + `brand_rollup`. For each of the 4 registers × 6 catchments compute
-   mine_n, all_n, share_pct, hh, hh_usd, positioned_pct (share of catchment demand with adv_s<0),
-   and — only if a sales book was supplied — captured_pct, gap_pts, gap_usd. Emit reading_label
-   ("OSM supermarket · 10-min drive") and is_active. brand_rollup = outlets grouped by brand with
-   share_pct, rank_n and share_alt (the same brand's share under NAICS 445110). /publish both.
-
-E. /symbology + /popup — genuine ESRI JSON on verified fields only.
-   outlets: uniqueValue on `owner` — mine esriSMSCircle #2dd4bf size 8, theirs esriSMSCircle
-   #94a3b8 size 6 (NEVER esriSMSPath). demand: classBreaks on `adv_s`, diverging teal→amber→grey,
-   fill alpha 40/255, break at 0 labelled "the draw line". frame: hollow outline.
-   /popup outlets: title {name}; show brand, register_label, vintage, address — and NOT any Visits
-   column. /popup demand: households, demand $, drive time to ours, to nearest competitor, advantage.
-
-F. /panel statistics as the reading column: share_pct (headline), mine_n / all_n (the fraction),
-   hh, hh_usd, positioned_pct (radial gauge, thresholds 25/50), captured_pct + gap_pts (greyed with
-   "needs your sales file" when no book). All as kpi/gauge `stat:{field,op}` bound to sourceId
-   `readings`/`demand` — no connections.
-
-G. The bench + the spread.
-   ① carto category widget on outlets.register_label (live counts) = the register chips.
-   ② a `views` node, nav:"tabs", one view per catchment, each carrying
-      mapState.definitionExpression on `demand`:
-        3 mi → d_km_mine <= 4.828 · 5 mi → d_km_mine <= 8.047 · 10 min → t_s_mine <= 600
-        15 min → t_s_mine <= 900 · closer-to-me → adv_s < 0 · city → city_name = '<city>'
-      plus a one-paragraph `text` in each view saying what that definition ignores.
-   ③ the spread: ship the `chart` kind:"bar" FALLBACK over `readings` (valueField share_pct,
-      sorted asc, active reading emphasised). Register the app-local `spread-band` widget later.
-   /panel table brand_rollup (brand, outlets_n, share_pct, rank_n, share_alt).
-
-H. WIF + controls + export: author AppLayout.connections — the 12 in DESIGN-PROPOSAL.md §5, with
-   the SIGNATURE LOOP first (spread categorySelect → filter on map + brand table + setUrlParam).
-   Map controls navigation/scale/legend/basemapSwitcher/measure, position top-right so the native
-   cluster clears the reading column; status-bar EPSG:4326. Wire /export report (board PDF:
-   legend + scalebar + north-arrow + the PRINTED DERIVATION block + the spread table), a per-city
-   atlas, /export image, /export layer csv, and a share deep-link. Verify responsive.small
-   collapses the splitter and that the fraction card + spread band survive intact.
-```
-
----
-
-## 6. Verify (benchmark to Esri Business Analyst / Placer / Circana)
-
-**Built and driven 2026-08-06** — `app/` (self-contained, MapLibre from CDN; `node server.mjs` → :8032).
-**200+ assertions green** across `test-bench.mjs` (up to 114 — the arithmetic + the live services, per
-category) and `test-render.mjs` (104 — the shipped page's wiring, its **23-behaviour interaction
-surface**, and a headless drive of the render pipeline). **145 are deterministic** (offline subsets:
-61 + 84). The live total moves by a few between runs: Overpass is a shared endpoint with no SLA, and
-when it is down its registers downgrade to `⚠` warnings rather than failures — so quote **200+**, never
-a fixed figure. Driven in headless Chrome via puppeteer-core: boot → both
-readings → the signature loop → every interaction → clean console, zero failed requests.
-
-**The interaction surface (23 wired behaviours; the design's floor is 3)** — full table in
-`app/README.md`. The three that matter most, all verified live:
-
-- **Set as ours.** Any brand in the table can be designated yours and the entire app rebuilds from it.
-  Until you can say which operator is yours, the app is answering someone else's question — and the
-  default is only ever a guess that *changes with the register* (7-Eleven under NAICS 4451, Vons under
-  OSM). Switching also **discards any measured drive matrix**, because it was measured from the old
-  outlets.
-- **Hover a spread tick to preview it**, click to adopt, **← / → to step through the readings in share
-  order** — one keypress per defensible answer.
-- **Follow the map view.** Demand figures recompute for the visible extent (`extentChange →
-  showStatistics`); zooming took *Households in view* from **400,381 (282 tracts) → 199,992 (143)**.
-  The reading does not change and the label reads "in view", so the two can never be confused.
-  **Analyse this view** goes further and re-runs the whole analysis for the current viewport —
-  refusing a bbox above ~3,000 km², because Overpass will 504.
-
-| Check | Pass |
+| Question | Default |
 |---|---|
-| Four registers load from one normalised `outlets` shape; the register chip changes the market population 113 → 323 → 433 in place | ✅ live |
-| The fraction card reads `6 of 9 = 66.7 %` (OSM · closer) and `63 of 404 = 15.6 %` (NAICS 4451 · 3 mi), recomputing on every bench change | ✅ live |
-| The spread band shows a tick per resolvable reading (13 / 7 depending on register availability); **clicking a tick adopts that definition** across map + table + URL | ✅ driven — `66.7 % → 3.4 %`, URL followed |
-| Six catchments each apply a real filter; "closer to us" is parameter-free and **self-selecting — the app cautions on the number itself** | ✅ |
-| Advantage choropleth renders diverging with the break at **0 = the draw line**; fills at alpha ≈ 40/255; out-of-catchment tracts faded, not hidden | ✅ |
-| Brand table's `same ground · other register` column shows the same brand under a second register **on identical tracts** | ✅ **Vons 1.7 % vs 7.3 % — 4.3×** |
-| Without a sales book, capture and gap render **greyed with "needs your sales file"** — every other number still works | ✅ |
-| Derivation prints the register rule + vintage, the catchment rule, the shared footprint, `TOTHH_CY` + source, and **BLS series id + vintage + the consumer-unit caveat** | ✅ 7 lines, asserted to quote the same numbers as the card |
-| **No `Visits*` column reaches the client** — never requested, and a popup blocklist is exercised with a row that deliberately contains one | ✅ |
-| Every field verified against the live service (§4); `naics_code` compared as a String; OID is `OBJECTID_1` on the SafeGraph slices | ✅ |
-| Responsive collapse at 1100 px; fraction card + spread band survive intact | ✅ |
-| Basemap keyless; EPSG:4326 throughout; **no write path anywhere**; path-traversal guard holds against encoded payloads | ✅ |
-| Composed PDF / atlas export | ⛏ **not built** — `/export` belongs to the `<StrataApp>` path (see below) |
-| Saudi binding swaps `layerId` on `lang-switch` with `dir="rtl"` | ⛏ **not built** — endpoints verified (§3), binding not wired in this app |
+| Market | Long Beach–Torrance box (§2.6) |
+| We sell | Grocery |
+| Register on first paint | OSM — *and the card says this is a default, not a pick* |
+| Trade area on first paint | 3 mi straight-line ring |
+| Ours | stand-in Vons (Grocery) · Del Taco (Quick-service) · Chevron (Fuel) until a stores file loads |
+| Sales / customer files | none → captured share and gap greyed, *Customer 70 %* greyed |
+| Router | OSRM public demo, precomputed at build for the stand-ins |
+| Theme | light; basemap `vt-gray` / `vt-gray-dark` |
 
-> **Scope of the build.** The `<StrataApp>` / `AppLayout` path is fully authored in §2 and
-> `DESIGN-PROPOSAL.md` §4–§5 but is **unrendered in this checkout** — `strata/node_modules` is absent,
-> so nothing can build the React engine. `app/` is the same design executed self-contained, which is
-> the house pattern for a built recipe here. The two ⛏ rows above are the parts that live only on the
-> `AppLayout` path.
+### 5.1 Prerequisites and vendoring
 
-**On-par-or-better:** matches Business Analyst's ring / drive-time trade-area vocabulary and Circana's
-fair-share arithmetic, and **exceeds all of them on the one axis none of them can compete on — showing
-the number under a rival's denominator** — plus the AI-authored build, the sovereign/on-prem posture,
-cross-widget interactivity and the one-click board report, MIT, on Strata or ArcGIS. **Honestly less
-than:** Business Analyst's calibrated Huff trade areas, Retail MarketPlace leakage/surplus and
-15,000-variable enrichment; Placer's observed foot traffic and True Trade Area; Circana's measured
-panel. We ship distance, measured drive time, proximity advantage and a **published** spend multiplier —
-and we say so on screen.
+Node 22 (Node 20 works for the live and offline suites; `drive.mjs` then needs `node
+--experimental-websocket`). Python 3.11+ with `duckdb` ≥ 1.5 for the Overture extract. Vendor the controls:
+`node strata/packages/map-controls/scripts/vendor.mjs <app>`, then `node
+strata/packages/map-controls/scripts/check-drift.mjs <app>` → **OK**.
 
----
+### 5.2 Extract the data (build time)
 
-## 7. Harvest (gaps → strata-core)
+1. **`build-overture.py`** (run first; `python -I build-overture.py --fetch`) — list `release/` and take the
+   newest; DuckDB query of §4.4 for the three taxonomy values; writes **one** raw file `data/raw/overture.json`
+   (atomically) with `confidence`, `status`, source dataset/licence and the release id. Without `--fetch` it
+   prints the current file's summary; `--out <file>` writes elsewhere to compare counts.
+2. **`build-registers.mjs`** — `node build-registers.mjs` normalises the pinned `data/raw/` snapshot into
+   `data/` with no network; `--fetch all` (or `--fetch tracts,cities,osm,bls,osrm`) refreshes the named raw
+   files live first: D1 (`returnIdsOnly` → read the OID name; `returnCountOnly` → assert 357;
+   paged geojson; keep `ID, TOTHH_CY, TOTPOP_CY, MEDHINC_CY`; compute centroids; keep the 312 centred in the
+   box), F1 (T15 parameters, assert 21), R1 three Overpass queries with backoff 3 → 60 s (T1), E1 (T9 chunking;
+   per category × register, stand-in only), M1–M3 (T10: a non-numeric or < 100 value is rejected). Raw
+   responses land in `data/raw/` (`tracts.json`, `cities.json`, `osm_<cat>.json`, `osrm_cache.json`,
+   `bls.json`); it then writes `data/tracts.geojson`, `data/cities.geojson`, **`data/outlets-<cat>.json`**
+   (both registers' normalised outlets for the category, with `key`, `brand_source`, `wd`; Overture split
+   per category from `data/raw/overture.json`), **`data/drive-<cat>.json`**, `data/multipliers.json`.
+3. **`data/manifest.json`** — every URL, fetch time, vintage, row count, and the brand fold list; a failed
+   step keeps the previous files and exits non-zero (last good).
 
-Log as strata-core issues:
+### 5.3 Files
 
-- **A named `advantage` / `allocation` op** in `@strata/processing`. Today "nearest ours vs nearest
-  theirs" is two `nearest` runs plus an app-side subtraction per demand unit. It deserves to be one
-  registry tool (`allocate(demandFc, outletsFc, {ownerField, costFn})` → `adv`, `winner`) because it is
-  the parameter-free heart of every catchment app and it is currently reinvented per recipe.
-- **An OSRM `/table` matrix helper** in `@strata/plugin-routing` — tiling, caching and back-off are
-  boilerplate every catchment/isochrone recipe rewrites. `fetchIsochrone` exists but needs a self-hosted
-  Valhalla or a keyed ORS; a keyless matrix path is the one that actually ships.
-- **`spread-band`** as a core widget (see `DESIGN-PROPOSAL.md` §9) — promote after a second use.
-- **Areal apportionment** as a first-class join option (`spatialJoin(..., {apportion: 'area', fields})`).
-  Counting whole tracts into a catchment is the most common silent error in this whole discipline and we
-  should make the correct thing the easy thing.
-- **A `ratio` KPI variant** — `kpi` with `stat: {numerator:{field,op}, denominator:{field,op}}` so a
-  share is one widget with one provenance line rather than three widgets in a card.
-- **`buttonClick` emitters** (Phase-2 pending) — the bench wants real segmented controls; `carto`
-  category chips are a good stand-in but carry list semantics the design does not want.
-- **Per-widget "assumption" affordance** — a first-class way to attach a printed derivation + source to
-  any KPI. Three recipes now hand-roll it (`education_campus-operations`'s derivation card,
-  `real-estate_site-selection`'s flip margin, this one's derivation block); it is a pattern, not a
-  one-off.
+```
+app/
+  index.html               shell, theme tokens, bench, card, band, derivation, table, the inline module
+  bench.mjs                the domain: brand key + fold, registers, the seven methods, readings, spread, brand
+                           roll-up + same ground, demand + $, captured/gap, file parsers, exports — DOM-free
+  layers.mjs               the map spec as ESRI Web Map JSON (drawingInfo per §2.3, popupInfo), LayerDescriptors
+  pdf.mjs                  dependency-free one-page PDF writer (text + one JPEG)
+  server.mjs               zero-dependency static server on :8132
+  build-registers.mjs · build-overture.py     §5.2
+  parity.mjs               `--check` recomputes §4.6 from data/ and diffs it against this recipe (108/108)
+  data/raw/                the pinned raw responses (§4 probe, 2026-11-01); data/ the normalised extracts +
+                           manifest.json (generated, never hand-edited)
+  map-controls/            VENDORED @strata/map-controls
+  test-bench.mjs           LIVE suite
+  test-render.mjs          OFFLINE suite
+  drive.mjs                BROWSER suite (headless Chrome over CDP; starts server.mjs if :8132 is idle and
+                           serves archive/v1-website/app read-only on :8133 for old vs new)
+  fixtures/                synthetic stores / customers files for drive.mjs (SYNTHETIC-DEMO)
+  README.md · shots/
+```
 
-Editing is not applicable — this app has **no write path by design**.
+### 5.4 `bench.mjs` — the domain
 
----
+Exports `brandKey(s)`, `fold(outlets)`, `isOurs(outlet, standIn)`, `measure(units, outlets, oursKey)` →
+per tract `{ dOurs, dTheirs, adv }`, `selectUnits(method, measured, ctx)`, `outletsInUnits`,
+`computeReading(...)`, `buildReadings(category)` → 21 readings, `spreadOf(readings, { excludeSelfSelecting })`,
+`brandRollup(outlets, oursKey)` + `sameGround(key, otherRegister)`, `demandUsd(hh, multiplier)`,
+`captured(stores, readings, multiplier)`, `parseStores(text)`, `parseCustomers(text)`, `customerArea(units,
+customers, 0.7)`, `toDerivationCsv`, `toBrandCsv`, `pdfModel`, `toWebMapSpec`. Every figure object carries
+`register`, `filter`, `register_vintage`, `method`, `method_params`, `router`, `stand_in`, `brand_rule`,
+`demand_base`, `demand_vintage`. Pure functions; same input, same output. It reproduces §4.6 **exactly** from
+`data/`.
+
+### 5.5 `layers.mjs` — the map spec
+
+Layers per §2.4 with genuine ESRI `drawingInfo`: `ours` / `theirs` simple renderers (`esriSMSCircle`), `tracts`
+unique values on `nearer` (`ours` · `contested` · `theirs` · `outside`), `trade-area` outline, `city-frame`,
+`box`. `popupInfo`: outlet — name · brand · key used · register · vintage · `stand-in` where it applies;
+tract — GEOID · households (vintage + licence line) · nearest ours (mi) · nearest competitor (mi) · drive
+minutes when the method is drive · in / out of the adopted trade area. No visit or spend column exists in any
+bound source, and none is invented. `baseMap` = `vt-gray`; `initialState.viewpoint` = the box.
+
+### 5.6 The bench, the card and the band
+
+Bench chips carry live counts (register chips show the register's outlet count for the category). The card
+renders the adopted reading; the band renders every reading of the category on one 0–100 % log-free axis
+(self-selecting ticks hatched at the right); hover previews, click adopts, ← / → steps. The derivation prints,
+in order: the share as a fraction · register + filter + vintage · brand rule + the stand-in's key · method +
+parameters + router · tracts + households + demand vintage + licence line · $ multiplier (series, year,
+national, per consumer unit) · positioned % · captured / gap or the reason · the spread line.
+
+### 5.7 The export
+
+**Derivation CSV** (UTF-8 with BOM), filename `draft-for-the-board-pack_<category>_<register>_<method>_<yyyy-mm-dd>.csv`.
+Row 1, three cells: *"Draft for the board pack — not audited market measurement"* · *local — not shared* ·
+*stand-in: Vons (public brand playing 'ours')* (or *computed with your files (local)*). Header:
+`reading_id,adopted,category,register,filter,register_vintage,method,method_params,router,mine_n,all_n,
+share_pct,tracts_n,households,demand_base,demand_vintage,demand_licence,usd_multiplier,usd_series,usd_year,
+hh_usd,positioned_pct,captured_pct,gap_pts,self_selecting,stand_in,brand_rule` — one row per reading of the
+category, the adopted one `adopted=true`. **Brand CSV** — the table with `key`, `outlets`, `share_pct`,
+`rank`, `same_ground_n`, `same_ground_pct`, `brand_source`. **PDF** (one page) — the map snapshot, the fraction,
+the band as a tick strip, the derivation box, the brand top 10, the standards box, the attribution line, the
+footer and *"Your file stays on this machine"*. **Web-map spec** — the adopted reading as ESRI Web Map JSON.
+
+### 5.8 Local state
+
+Category, register, method, the adopted reading, "ours", follow-view and loaded files: **local — not shared**;
+`sessionStorage` key `mk-cs-bench` (try/catch; the deep link wins); loaded files live in memory only and are
+gone on reload.
+
+### 5.9 Run
+
+Pinned data: `node build-registers.mjs && node server.mjs 8132` → `http://localhost:8132/`. Live refresh:
+`python -I build-overture.py --fetch && node build-registers.mjs --fetch all` (a failed step keeps last good). Suites:
+`node test-bench.mjs` (live) · `node test-render.mjs` (offline) · with the server up, `CDP_PORT=9132 node
+drive.mjs 8132` (browser). Screenshots with CDP `Page.captureScreenshot` after the map's `idle`.
+
+## 6. Verify the app
+
+| Suite | What it proves (floor; the shipped bar is the guide's) |
+|---|---|
+| **Live** `test-bench.mjs` | Every §4 contract re-probed: D1 OID from `returnIdsOnly`, 357 intersecting, paged = count; F1 21, `CITY` field; Overpass three categories within ±3 % of 114 / 655 / 173 with `timestamp_osm_base` read; Overture newest release listed (a newer release is reported, not failed); OSRM `/table` 200 with `code: Ok`; BLS M1/M2 numeric ≥ 100 and M3 rejected; Census API still `missing_key`; CORS for `:8132` on every browser-direct host; **§4.6 recomputed from `data/`** — the 63 readings, the spreads, the whole-box figures, the brand tables (a moved register turns it red on purpose and the README says how to re-pin) |
+| **Offline** `test-render.mjs` | The shipped module against a DOM + MapLibre stub and a synthetic fixture: haversine to 0.01 mi; the brand key on every apostrophe form; the fold (and that an unnamed outlet never shares a key); the seven methods on a 9-tract fixture; numerator and denominator on one footprint; the self-selecting flag and its exclusion from the spread line; the "covers the whole box" note; captured/gap greyed without a file and computed with one; "< 5" on a customer tract; no file row in any URL the module builds; every figure carries `register/filter/vintage/method/stand_in`; CSV title row, filename, header; designed states |
+| **Browser** `drive.mjs` | First paint with real data and the default card; `runMapControlsConformance` with `tools: { measure: true }`; Esc order as two chains — popup → measure → legend restore → Export/data menu → tick preview → brand row → follow-view, and popup → drawer → the app's next step (the package never holds a tool and a drawer open together); the adopted reading and ours unchanged; legend click / shift-click / Esc by real events; the column gutter resizes by drag and arrow keys and the seam holds; light ↔ dark swaps `vt-gray` ↔ `vt-gray-dark`, an explicit pick outranks it; contrast re-measured ≥ 4.5:1; **no request to OpenFreeMap** and none to Overpass/Overture/OSRM/BLS at runtime; loading a stores file and a customer file produces **zero** outbound requests carrying their rows (request log); footer and export titles asserted; phone layout keeps the card and band at the top |
+
+**Sector checks.** A denominator chip on every figure · the `stand-in` badge on the ours layer row, legend,
+numerator chip and every export while the stand-in is ours — gone after a stores file loads · "Your file
+stays on this machine" visible · footer never dismissible · the "closer to us" caution shown when adopted · no
+`Huff`, `footfall`, `visits`, `forecast`, `optimal`, `best site` in any rendered label · no brand image assets.
+
+**Demo path (browser, scripted).** (1) open → card *"9 of 84 = 10.7 %"* with *OSM shop=supermarket · as of
+2026-11-01T07:16:39Z* and *3 mi*, the stand-in badge, 200 tracts shaded; (2) click **Overture** → *"9 of 191
+= 4.7 %"*; the line under the band reads, verbatim, *"18 readings that do not select on us: 2.8 % (Overture ·
+15 min) → 14.3 % (OSM · City) — 5.2×; 3 'closer to us' readings 66.7–77.8 % are self-selecting and shown
+hatched."* (the band caption stays empty — all 21 readings are drawn); ← / → walk the band and Enter adopts
+*OSM · City* → *"9 of 63 = 14.3 %"*; set **Ralphs** as ours from the table → the card reads *"8 of 68 = 11.8 %"*
+(Ralphs' own City footprint — the cities that hold a Ralphs) and the drive chips grey with *"precomputed for
+the stand-in only"*; Esc unwinds without changing the reading; (3) **Export ▾** →
+derivation CSV (21 rows, one `adopted=true`, title row, `stand_in` column), brand CSV, PDF and spec exist and
+carry the title. Screenshots of each moment in light and dark are **looked at** before the gate.
+
+**Old vs new (rebuild check).** With the previous version served on 8133 and this one on 8132, drive both to
+the same reading and confirm the new one keeps the bench, the live fraction, the spread band with
+hover/adopt/←→, "set as ours", the same-ground column, the legend as a control, follow-the-map-view, the
+printed derivation and the "closer to us" caution — and is visibly on the current standard (full controls,
+keyless catalog, light ↔ dark pair, stand-in label, footer). Anything the old version did that the new one
+does not is listed here with its reason: the non-commercial registers (SafeGraph-NAICS, big-box anchors), the
+runtime "analyse this view" (T1) and every other runtime fetch (Overpass, ArcGIS, Nominatim place search,
+OSRM), OpenFreeMap, the trade-area tabs (now bench chips). The Arabic/Saudi binding named in v1's recipe and
+website copy **did not render** in the archived v1 app (MK.21: no Arabic text, no Saudi binding on screen), so
+English-only California loses nothing that v1 shipped. The two versions never read the same
+number for "the same" reading — v1 counts live registers at load and selects tracts its own way (MK.22 run:
+v1 with Vons as ours reads 7 of 182 = 3.8 %; v2 Grocery · OSM · 3 mi reads 9 of 84 = 10.7 % from the pinned
+extract), so the comparison is by feature, not by figure (`app/shots/old-vs-new.md`).
+
+**MK.22 verified (2026-11-11, finish).** `node test-bench.mjs` **160 passed / 0 failed** (re-run after an
+Overpass 504 at capacity skipped R1 grocery on the first run — T1; a skip is never counted as a pass; OSM 114 /
+654 vs pin 655 Δ−1 within ±3 % / 173; Overture newest still 2026-10-21.0) · `node test-render.mjs` **850 / 0 / 0**
+· `node drive.mjs 8132` **194 passed / 0 failed**, conformance 25/0 included · `node parity.mjs --check`
+**108/108** · `check-drift` **OK** 1.0.4, 40 files. Fixes this part: the numerator chip reads *"9 in this trade
+area · 9 in the register · …"* (was the redundant *"9 · 9 in the register"*); phone chips stay on one line
+(`white-space: nowrap`). Screenshots looked at: orient light, basemap gallery (Recommended 10 tiles), OSM · City
+dark, phone top, phone brand table.
+
+**MK.25 corrections (2026-11-12).** (1) §2.5 connection 2 / §6 moment 2: a ← / → step holds the band until the
+pointer really moves. Hover events that fire under a still pointer after a re-render no longer re-preview a tick
+or end the keyboard's preview, so a presenter can click SPREAD and press → without moving the mouse. A real move
+gives control back to the hover, and moving off the band ends the preview. (2) §2.6 / §3 / §5.2 step 3: every
+`--fetch` run now writes `manifest.refresh.<source>` for tracts · cities · osm (with each category query) · bls ·
+osrm. A success records `{ ok: true, at }`. A failure records `{ ok: false, failed_at, error, last_good, last_ok }`,
+keeps the last good raw file and exits non-zero. A plain rebuild keeps the record; only a clean refresh clears it.
+The Overture lane comes from `build-overture.py`'s sidecar, `data/raw/overture.refresh.json`. The page's
+existing chip, *"last good — refresh failed <time>"*, reads `refresh.osm` and `refresh.overture`. The pinned demo
+numbers are unchanged: `test-render` **890 / 0 / 0** · `drive.mjs` **204 / 0** (conformance 25/0) · parity
+**108/108** · `rehearse.mjs` **9/9**.
+
+## 7. Harvest — gaps into `strata/docs/troubleshooting.md`
+
+- **A register's duplicates and its brand keys are part of the denominator** (T5–T7) — fold by stated
+  brand prefix, drop every apostrophe form, match the other register by prefix; list the folds.
+- **"Closer to us" is self-selecting** (T16) — keep it out of any headline ratio.
+- **A dense network's ring covers the market** (T17) — detect it and say so.
+- **OSRM public `/table` limits** (T9) — chunk sources and coordinates.
+- **A BLS series can return a placeholder value** (T10) — validate before using a multiplier.
+- **Un-generalised polygons can drop the TLS connection** (T15).
+- **Library gaps** — no `spread-band` widget, no `ratio` KPI, no derivation affordance, no OSRM matrix
+  helper, no allocation op (§2.8); the vanilla build implements them.
 
 ## 8. Sources
 
-- **Esri (nominative use):**
-  [Trade areas — Business Analyst](https://desktop.arcgis.com/en/arcmap/latest/extensions/business-analyst/trade-areas.htm) ·
-  [Customer-derived trade areas: threshold methods](https://www.esri.com/arcgis-blog/products/bus-analyst/business/threshold-rings-drive-time-polygons-arcgis-business-analyst-pro) ·
-  [Advanced customer-derived trade areas](https://www.esri.com/arcgis-blog/products/bus-analyst/analytics/advanced-cdta-options-business-analyst-pro) ·
-  [How Huff Model works (ArcGIS Pro)](https://pro.arcgis.com/en/pro-app/3.5/tool-reference/business-analyst/understanding-huff-model.htm) ·
-  [How the Original Huff Model works](https://desktop.arcgis.com/en/arcmap/10.3/tools/business-analyst-toolbox/how-original-huff-model-works.htm) ·
-  [Choosing a POI data source in Business Analyst](https://www.esri.com/arcgis-blog/products/bus-analyst/business/choosing-poi-data-source-arcgis-business-analyst)
-- **Non-Esri platforms:**
-  [Placer.ai — Trade Area Analysis guide](https://www.placer.ai/guides/trade-area-analysis) ·
-  [Placer True Trade Area API](https://docs.placer.ai/reference/post_v1-reports-true-trade-area) ·
-  [Kalibrate — retail trade area analysis guide](https://kalibrate.com/insights/blog/the-ultimate-guide-to-retail-trade-area-analysis/) ·
-  [SiteSeer — choosing the right trade area](https://www.siteseer.com/choosing-the-right-trade-area/) ·
-  [GrowthFactor — trade area definition & methods](https://www.growthfactor.ai/resources/blog/what-is-a-trade-area) ·
-  [GrowthFactor — retail site selection software comparison](https://www.growthfactor.ai/resources/blog/retail-site-selection-software) ·
-  [SiteZeus vs Kalibrate](https://sitezeus.com/compare/kalibrate/)
-- **Segmentation vocabularies:**
-  [CACI Acorn](https://acorn.caci.co.uk/) · [Experian Mosaic](https://www.experian.co.uk/business/platforms/mosaic) ·
-  [Mosaic (geodemography) — overview](https://en.wikipedia.org/wiki/Mosaic_(geodemography))
-- **Fair share / market share method:**
-  [Circana — fair-share measures](https://www.circana.com/post/5-ways-to-unleash-brand-growth-using-fair-share-measures) ·
-  [Fair share gap analysis](https://www.cpgdatainsights.com/answer-business-questions/opportunity-gap-analysis/) ·
-  [Category Development Index & Fair Share Index](https://blog.cmkg.org/blog/category-development-index-calculation_fair-share-index-calculation) ·
-  [Market Penetration Index (MPI) and hotel fair share](https://insights.shijigroup.com/hotel-benchmarking-kpis-fair-share-and-more/)
-- **The denominator problem, on the record:**
-  [SafeGraph vs OpenStreetMap — the vendor's own comparison](https://www.safegraph.com/blog/comparing-safegraph-and-openstreetmap/) ·
-  [OSM POI data for modelling urban change (PLOS One)](https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0212606) ·
-  [Conflating POI data: a systematic review of matching methods](https://www.sciencedirect.com/science/article/abs/pii/S0198971523000406)
-- **Data endpoints (all curl-verified 2026-08-06 — see §4):** Cal OES hosted org
-  `services.arcgis.com/BLN4oKB0N1YSgvY8` · CAL FIRE hosted org `services1.arcgis.com/jUJYIo9tSA7EHvfZ` ·
-  Caltrans `caltrans-gis.dot.ca.gov` · CA State Geoportal `services.gis.ca.gov` ·
-  [Overpass API](https://overpass-api.de/api/interpreter) · [Project OSRM](https://router.project-osrm.org) ·
-  [BLS Public Data API](https://api.bls.gov/publicAPI/v1/timeseries/data/CXUFOODHOMELB0101M) ·
-  [Census TIGERweb](https://tigerweb.geo.census.gov/arcgis/rest/services) ·
-  [Census API key signup](https://api.census.gov/data/key_signup.html) (now required) ·
-  [CDTFA data portal](https://cdtfa.ca.gov/dataportal/) (403 server-side)
-- **Internal:** `DESIGN-PROPOSAL.md` (this recipe's full design record) · `catchment-catalog-ca.json` +
-  `build_catchment_catalog.py` · `../APP-TEMPLATE-LIBRARY.md` · `../DESIGN-CONTEXT.md` ·
-  `../../data_sources/data_sources_ca.md` · `../real-estate_site-selection/RECIPE.md` (format exemplar
-  and the CDTFA/Huff rejections this recipe reconfirms) · `strata/recipes/COMPONENT-MANIFEST.md` (§10
-  freestyle charter) · `strata/docs/guide/app-design.md`
+Every source below is (or, after the next inventory merge, will be) recorded in
+`.private/data_sources/data_sources_ca.md` or `data_sources_national.md`:
 
----
-
-## Modernization (parity release)
-
-> Applies the Experience-Builder-parity features (Phases 1–7). See `strata/recipes/MODERNIZATION.md` +
-> `COMPONENT-MANIFEST.md` §8. Cross-cutting: a structured **`theme`**, app-shell
-> (`header`/`footer`/`splash`), and `dataSource.{ sourceId }` linking (widgets sharing a source link with
-> **no `connections`**).
-
-- **DataSource linking is the backbone, not a nicety.** Seven widgets — the fraction's three `kpi`s, the
-  households/dollar pair, the `gauge` and the gap — bind to `sourceId` `readings`/`demand` and relink on
-  every bench change with **zero** wiring. Without it this app would need ~20 more connections.
-- **`views` + `mapState` as a control surface.** The catchment tabs are not navigation; each tab's
-  `mapState.definitionExpression` **is** a catchment definition. This is the Phase-7 primitive doing
-  analytical work, and it sidesteps the pending `viewChange` emitter entirely.
-- **App-shell + `splash`.** The splash states the thesis in two sentences before the first render — this
-  app's argument has to land before the numbers do.
-- **Structured `ThemeSpec` with a widget override.** `overrides.kpi` puts the numerals in mono so the
-  fraction and the spread ticks align to one grid — one config key doing real typographic work.
-- **`FileDataSource`** is the client-book path: a CSV of sales by store turns `captured_pct` and
-  `gap_pts` from greyed to live, with no schema change.
-- **`splitter`** twice (reading↔map, derivation↔table) with `responsive.small` collapse.
-- **Freestyle charter §10.2** invoked exactly once, for `spread-band`, with a named `chart` fallback that
-  preserves the signature loop.
+- R1 OpenStreetMap via Overpass — `data_sources_ca.md` § "OpenStreetMap via Overpass — marketing categories".
+- R2 Overture Maps places 2026-10-21.0 — `data_sources_national.md` § "Overture Maps places 2026-10-21.0".
+- D1 Cal OES `CA_CensusTracts_2023` — `data_sources_ca.md` § "Marketing — Catchment & Market Share — [MKT]" (Demand base).
+- F1 CAL FIRE incorporated cities — `data_sources_ca.md` § "Marketing — Catchment & Market Share — [MKT]" (Catchment frame).
+- E1 OSRM public demo `/table` — `data_sources_national.md` § "OSRM public demo /table".
+- M1–M3 BLS Consumer Expenditure (food at home, food away from home, gasoline) — `data_sources_national.md`
+  § "BLS Consumer Expenditure — marketing multipliers".
+- G1 Census API — `data_sources_national.md` § "Census API (ACS 5-year, CBP)".
+- Not bound: Cal OES Retail / Restaurants (SafeGraph 2020) — `data_sources_ca.md` § "Cal OES Retail (SafeGraph
+  2020)" and "Cal OES Restaurants (SafeGraph 2020)".
+- Standards read 2026-10-29: as listed in §1.3. Benchmarks read 2026-10-29: as listed in §1.2.
+- Build and design: `recipes/README.md` · `recipes/COMPONENT-MANIFEST.md` §3a, §3b, §6c, §10 ·
+  `strata/docs/guide/app-design.md` · `strata/docs/guide/building-apps.md` ·
+  `strata/docs/guide/map-controls.md` · `strata/docs/troubleshooting.md`.

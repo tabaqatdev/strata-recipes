@@ -206,6 +206,21 @@ on-prem, cross-widget interactivity on the first build, ESRI Web Map JSON in and
 - **Signature loop:** **type an address → the ladder assembles → click a rung → the whole app adopts
   it** — the map repaints to exactly those items, the answer card rewrites with the action and the
   statute, the item table re-scopes, the URL updates.
+- **⚠ A boundary ruled next door — real-estate allocation pass, 2026-09-02, recorded here so this
+  category's own pass does not re-take it.** Real estate **takes the assessment-appeal read and the
+  assessed-value surface** (`real-estate/valuation-and-taxation-base-map`, argued on ISO 19152 LADM
+  Part 4 valuation and on Proposition 13's base-year basis, with the buyer ruled to be the **owner or
+  their agent** contesting one parcel against its comparables — an owner's act — rather than the
+  assessor). **This recipe keeps the recourse ladder, its per-rung clock, its reachability bar and the
+  statute-printed-beside-the-item, and does not extend them to assessment appeals**; that solution is
+  barred from shaping appeals as recourse rungs, and from the ladder device in any skin. Also handed
+  **back** to this category and confirmed as its ground: the **normalised parcel register and the LBCS
+  classification** (`parcel-and-tenure-viewer` + `zoning-and-land-use-atlas` — real estate's
+  `property-and-demographics-explorer` was **dropped** rather than take it), the **permit record as
+  published** (`permit-and-development-activity` — real estate takes only *stage conversion and lag as a
+  developer's delivery-risk read*), the **public estate inventory** (`state-land-and-asset-inventory`),
+  and the **facilities question entirely** (`facilities-and-asset-management` — real estate's
+  `facilities-and-space-utilisation` was **dropped**, and no real-estate solution reads the floor level).
 - **Two grips on one rule.** **Address mode** is the resident's (one address, the 300-ft ring).
   **Area mode** is the *staff console* — a PIO, a council chief of staff and a neighborhood-council
   board member have a **district**, not an address, so the same rung rule runs over a whole council
@@ -224,14 +239,13 @@ on-prem, cross-widget interactivity on the first build, ESRI Web Map JSON in and
   calling `map.resize()` so the canvas never keeps a stale size. A fixed rail decides for the reader
   which pane matters; a staffer working the table wants it tall and a resident reading the ladder
   wants it wide.
-- **Map chrome — one control vocabulary, on the map.** MapLibre's own cluster is hidden and replaced
-  by a single top-right stack of 32 px inline-SVG buttons — zoom in · zoom out · **fit** · **L**ayers ·
-  **B**asemap · Le**g**end — with drawers opening *beside* it, never over it, and `L`/`B`/`G`
-  shortcuts. The basemap drawer shows **a real tile of the current location in each style**, because
-  a colour swatch cannot tell Positron from Voyager. Identical vocabulary to
-  `marketing_catchment-and-market-share-analyzer` — a suite of apps should not each invent its own map
-  furniture.
-- **Escape is priority-ordered:** splash → open drawer → selection → adopted rung. Escaping past a
+- **Map chrome — the standard map controls, on the map.** `@strata/map-controls` replaces MapLibre's
+  own cluster with the fixed top-right cluster — zoom in · zoom out · **home** (fit) | **L**ayers ·
+  **B**asemap · Le**g**end · full screen — never reordered or removed, resizable drawers opening
+  *beside* it, never over it, and `L`/`B`/`G`/`F` shortcuts. The basemap drawer is the standard keyless
+  catalog gallery with thumbnails. The same standard on every Strata map — a suite of apps should not
+  each invent its own map furniture.
+- **Escape is priority-ordered:** open popup → splash → open drawer/panel → selection → adopted rung. Escaping past a
   modal to clear a filter behind it is the wrong instinct. The splash also dismisses on a backdrop
   click and says "or press Esc".
 - **Signature accent:** the **300-foot statutory ring**, drawn as a **stroke only, never a fill**, so
@@ -273,10 +287,10 @@ on-prem, cross-widget interactivity on the first build, ESRI Web Map JSON in and
 **A second page, `dossier`** (`type:"scroll"`) is the printable address record — the property-report
 silhouette, correctly demoted from the navigation to the artifact.
 
-**Map chrome.** MapLibre's native cluster is hidden and replaced with one top-right cluster — zoom in ·
-zoom out · **fit to the adopted rung** · **L**ayers · **B**asemap · Le**g**end — drawers opening beside
-it, never over it. Same vocabulary as `industry_mining-and-concession-compliance` and
-`telecom_underserved-gap-and-take-rate`.
+**Map chrome.** The standard `@strata/map-controls` cluster replaces MapLibre's native one, fixed
+top-right — zoom in · zoom out · **home** (fit to the adopted rung) | **L**ayers · **B**asemap ·
+Le**g**end · full screen — resizable drawers opening beside it, never over it. Same standard as every
+Strata map.
 
 **The legend is a control surface, not a caption.** Each row filters by **kind** with a live count.
 Filtering by kind deliberately does **not** change the adopted rung, and a hint line says so.
@@ -315,8 +329,8 @@ be the same document on screen and on the page; and **the map is a locator, not 
 there is no dense surface a dark basemap would flatter. **Dark stays first-class** via `theme-switch`
 (a Council office does run this on a wall) and an explicitly chosen basemap survives a theme swap.
 
-Basemap **keyless**: CARTO Positron (light) / Dark Matter (dark) from `OPEN_BASEMAPS`, paired via
-`basemapForTheme`. Work-area fills alpha ≈ 40/255; the **300-ft ring is stroke-only**. **EPSG:4326
+Basemap **keyless**: the theme pair `vt-gray` (light) / `vt-gray-dark` (dark) from the
+`@strata/map-controls` catalog, via `mapControls.basemap.theme`. Work-area fills alpha ≈ 40/255; the **300-ft ring is stroke-only**. **EPSG:4326
 throughout** — every LA City service is `wkid 102100`, so `outSR=4326` on ingest.
 
 **i18n — and here it is not decorative.** EN + **ES** is the pairing this audience needs, and
@@ -741,9 +755,10 @@ G. The ladder + the rail.
 
 H. WIF + controls + export: author AppLayout.connections — the 14 in DESIGN-PROPOSAL.md §5, with the
    SIGNATURE LOOP first (ladder categorySelect -> filter on map + item table + answer card +
-   setUrlParam). ONE map-control vocabulary: hide MapLibre's own cluster and mount a single
-   top-right stack (zoom in / out / fit / Layers / Basemap / Legend) with drawers opening BESIDE it
-   and L/B/G shortcuts; the basemap drawer shows a REAL TILE of the current location per style.
+   setUrlParam). Map controls: vendor the standard @strata/map-controls (node strata/packages/
+   map-controls/scripts/vendor.mjs <app>) — fixed cluster, drawers BESIDE it, L/B/G/F shortcuts —
+   with mapControls { basemap: { theme: { light: "vt-gray", dark: "vt-gray-dark" } } }; no hand-built
+   stack. Verify with check-drift + runMapControlsConformance.
    status-bar EPSG:4326. Wire /export report (the printed address record: map + ring + ladder +
    bodies + the statute citations + the data vintage), a per-neighborhood-council atlas (99 pages),
    /export image, /export layer csv, and a share deep-link carrying the address + adopted rung.
@@ -769,7 +784,7 @@ I. THE STAFF CONSOLE — a PIO and a council chief of staff have a DISTRICT, not
       when area mode is on) can never be forgotten.
    ⑥ Three drag seams (ladder ⇄ map ⇄ answer, table height) as ARIA separators — keyboard-operable,
       double-click resets, and each drag calls map.resize().
-   ⑦ Escape is PRIORITY-ORDERED: splash -> open drawer -> selection -> adopted rung.
+   ⑦ Escape is PRIORITY-ORDERED: open popup -> splash -> open drawer/panel -> selection -> adopted rung.
 ```
 
 ---
@@ -800,7 +815,7 @@ assertion holding, and `app/` shipped with **343 assertions green** plus a real-
 | Area mode: a whole council district on the same rung rule | ✅ CD13/90 days = **4,302 items**, partitioned by the four item rungs; POST + generalised boundary + server-side horizon all asserted |
 | The staff surface — chips · agency filter · quick filters · sort · hover · keyboard · pin tray · packet | ✅ each driven in `test-render.mjs` against the shipped page |
 | Three panels resize, by mouse AND keyboard, and reset on double-click | ✅ asserted as ARIA separators calling `map.resize()` |
-| Escape is priority-ordered (splash → drawer → selection → rung) | ✅ the ORDER is asserted, not just the presence |
+| Escape is priority-ordered (popup → splash → drawer/panel → selection → rung) | ✅ the ORDER is asserted, not just the presence |
 | WCAG AA on every rung colour, both themes | ✅ contrast computed in the suite: light 5.17–7.08:1, dark 5.34–7.23:1 (the amber was fixed `#b45309 → #a4490a`, not argued around) |
 | The signature loop works end to end | ✅ driven in both suites and in headless Chrome: click a rung → map payload, table, answer card and URL all adopt it |
 | Rung ② renders its reason as visible content, not a null state | ✅ asserted in the DOM, not just in the model |

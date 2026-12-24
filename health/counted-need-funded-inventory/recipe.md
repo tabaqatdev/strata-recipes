@@ -540,8 +540,8 @@ map-with-a-left-panel, and not editorial.
 ├───────────────────────────────────────────╥───────────────────────────────────────────────┤
 │ PANE A — COUNTED NEED                     ║ PANE B — FUNDED INVENTORY                     │
 │   44 CoC polygons, shared class breaks    ║   the SAME 44 polygons, the SAME breaks        │
-│                              ┌──┐ cluster ║                              ┌──┐ cluster      │
-│                              └──┘ ▸drawer ║                              └──┘ ▸drawer      │
+│                                           ║              ▸drawer (resizable) ┌──┐ cluster  │
+│                                           ║                ONE for both panes └──┘          │
 │   [ CA-600  23,362 counted ]              ║   [ CA-600  25,585 beds ]                      │
 │   lon/lat/zoom ───────────────────────▏   ║   lon/lat/zoom ────────────────────────────    │
 │                                       ▏   ║                                                │
@@ -702,9 +702,16 @@ Light, deliberately: this is read in a planning meeting and pasted into a report
     "--strata-radius-md":     "6px",
     "--strata-motion-base":   "140ms"
   },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" }
 }
 ```
+
+The pair is the catalog's **faint-shading pair** — OSM Gray (`vt-gray`) ↔ OSM Gray Dark (`vt-gray-dark`),
+keyless VersaTiles GL styles tagged `commercial-ok` and paired with each other — not the default
+`osm` / `osm-dark`: the ramp's two lowest classes (`#DCEFF3`, `#A2D5DE` at 170/255) disappear into
+OpenStreetMap's green-and-beige ground, and a quiet grey keeps all five classes legible in both modes
+(decided by screenshot, 2026-10-13). A vector basemap is authored as a genuine ESRI `VectorTileLayer`
+with the catalog's `styleUrl`.
 
 Dark mode is a real second mode, not an afterthought — the same page at night — and it ships with a
 `theme-switch` whose `initial` is `"light"`, so widget and theme agree at load and the authored basemap
@@ -809,10 +816,7 @@ carried into §7 — is the honest record of the single thing the shipped React 
             "children": [
               { "kind": "widget", "widget": { "id": "pane-need", "type": "map",
                   "props": { "config": { "$ref": "layers.need.json" },
-                             "controls": { "navigation": true, "layerList": true,
-                                           "basemapSwitcher": true, "legend": false,
-                                           "scale": true, "cluster": true,
-                                           "position": "top-right" } } } },
+                             "mapControls": { "scale": true } } } },
               { "kind": "widget", "widget": { "id": "coords-need", "type": "coordinates",
                   "props": { "mapId": "pane-need" } } }
             ] },
@@ -821,10 +825,7 @@ carried into §7 — is the honest record of the single thing the shipped React 
             "children": [
               { "kind": "widget", "widget": { "id": "pane-inventory", "type": "map",
                   "props": { "config": { "$ref": "layers.inventory.json" },
-                             "controls": { "navigation": true, "layerList": true,
-                                           "basemapSwitcher": true, "legend": false,
-                                           "scale": true, "cluster": true,
-                                           "position": "top-right" } } } },
+                             "mapControls": { "scale": true } } } },
               { "kind": "widget", "widget": { "id": "coords-inv", "type": "coordinates",
                   "props": { "mapId": "pane-inventory" } } }
             ] }
@@ -972,6 +973,16 @@ omitting it — because this legend is the **shared class-break authority for tw
 of one store's visibility. The manifest warns that an authored array cannot follow visibility; here that is
 precisely the intent. And `resizable:false` appears **nowhere** in this app: the divider between the panes,
 the detail panel and every drawer all resize by pointer and by arrow key.
+
+**The map controls.** Both map widgets carry `mapControls` (the legacy `controls` block is retired; the
+standard cluster — zoom in · zoom out · home | layers · basemap · legend · full screen — is always on and
+cannot be configured away, so only the opt-ins are written). `scale: true` is converted faithfully from
+the legacy block; the shipped vanilla build renders **no** scale bar and no tools. The vanilla build
+mounts **one** `@strata/map-controls` cluster for the comparison, on the two panes together, with the
+need pane as its map and the inventory pane as its secondary map (`maps: [inventory]`): a basemap change
+is one `setStyle` per pane, `onRestyle(map)` re-adds the reading to the pane it is handed, and the layer
+list's order / visibility / transparency reach both panes. The Layers / Basemap drawer is **resizable**
+(the package's edge grip, drag or arrow keys, clamped 260–520 px; the dragged width is session state).
 
 ### 2.9 Capability sweep — every major capability, used or refused with a reason
 
@@ -1196,8 +1207,9 @@ in §3.1, and §4 shows the response it came from.
 
 ### 3.4 Basemaps and delivery
 
-Keyless open set only — CARTO Positron (light) paired with CARTO Dark Matter (dark), the pair pinned on
-`theme.basemap` so the swap is deterministic. The two ArcGIS lanes answer `Access-Control-Allow-Origin: *`
+Keyless catalog only — OSM Gray (`vt-gray`, light) paired with OSM Gray Dark (`vt-gray-dark`, dark), the
+faint-shading pair from the `@strata/map-controls` catalog, pinned on `theme.basemap` so the swap is
+deterministic; the reader can pick any other keyless catalog basemap from the gallery. The two ArcGIS lanes answer `Access-Control-Allow-Origin: *`
 on both `GET` and the `OPTIONS` preflight, so the polygons are fetched **browser-direct**. The two
 workbooks are **build-time inputs** and can never be a runtime lane (`T15`), which is a design fact and is
 stated in §5, not discovered later.
@@ -2187,7 +2199,8 @@ Access-Control-Allow-Origin: *
 **Sovereignty.** Every runtime host is a public U.S. federal endpoint on `https`, reachable from inside a
 health organisation's network, with no API key anywhere and no credential of any kind. The two build-time
 workbooks are fetched once, converted, and committed with the app, so the deployed application makes
-**exactly two kinds of outbound call**: HUD's ArcGIS host for the boundaries and the CARTO basemap tiles.
+**exactly two kinds of outbound call**: HUD's ArcGIS host for the boundaries and the keyless basemap host
+(VersaTiles, `tiles.versatiles.org` — style, vector tiles, glyphs and sprite — for the default pair).
 
 ### Probe 17 — the theme measurement
 
@@ -2374,7 +2387,8 @@ Then the geometry, in the same script:
 - **`esriSMSCircle` never appears** — this app draws polygons only. There is no marker in it.
 - **A sixth, non-class symbol** for `no published count for this Continuum`: a hatched grey with no class
   value, sitting outside the ramp in the legend so it can never read as "lowest" (`T13`).
-- **Basemaps**: CARTO Positron paired with CARTO Dark Matter, pinned on `theme.basemap`, keyless.
+- **Basemaps**: OSM Gray (`vt-gray`) paired with OSM Gray Dark (`vt-gray-dark`), pinned on `theme.basemap`,
+  keyless; authored as a genuine ESRI `VectorTileLayer` with the catalog's `styleUrl`.
 - **`popupInfo` per pane**, carrying the Continuum's number and name, the read's value, the divergence with
   its sign and word, the count-type flag and both vintages.
 
@@ -2406,14 +2420,18 @@ the real logic in a second.
   screen; **nothing lasting ever goes in the status line**, because load progress overwrites it.
 - **Two MapLibre instances**, extents synced both ways. Guard the sync with a re-entrancy flag: A moves B,
   B's `moveend` must not move A back, or the two panes oscillate.
-- **One control cluster per pane**, top-right, 32 px, six glyphs (zoom in · zoom out · fit · layers ·
-  basemap · legend), MapLibre's own zoom suppressed, one drawer at a time opening *beside* the cluster.
-  Basemap rows are round radios with a live tile of the current area; layer rows are square checkboxes.
+- **The standard map controls** (`@strata/map-controls`, vendored): **one** cluster for the comparison,
+  top-right of the two panes — zoom in · zoom out · home | layers · basemap · legend · full screen —
+  MapLibre's own zoom suppressed, one drawer at a time opening *beside* the cluster, **resizable** by its
+  edge grip (drag or arrow keys, 260–520 px). The inventory pane is the controls' secondary map
+  (`maps: [inventory]`), so a basemap change and the layer list reach both panes. The basemap drawer is
+  the catalog gallery (Recommended, More, *Follow the theme*); the layer list is the Map Viewer-style list.
 - **One shared legend** in the strip, driving both panes: click a class to hide it, shift-click to isolate,
   `Esc` clears — a real filter on both panes, never a fade.
 - **Keyboard**: `←`/`→` step the read · `L` layers · `B` basemap · `G` legend · `F` fit both panes ·
-  `Esc` unwinds **one** thing (legend filter first, then selection, then back to read 1). A focused resize
-  grip takes arrow keys, `Shift` for a bigger step.
+  `Esc` unwinds **one** thing per press, in the standard order: an open **popup** first (both panes' popups), then
+  an open **panel / drawer**, then the app's own steps (a menu, the legend filter, then the selection, then
+  back to read 1). A focused resize grip takes arrow keys, `Shift` for a bigger step.
 - **Every panel edge is a grip** — the divider between the panes, the detail panel's top edge, every
   drawer — draggable and arrow-key operable, with a floor at which the panel is still readable, and
   `map.resize()` on both maps after any box changes.
@@ -2492,7 +2510,7 @@ Run every line. None is a judgement call. **Never report a partial pass as a pas
 - [ ] Click a Continuum in either pane → both panes flash it and the table adopts the row. Click the row
       again → released everywhere.
 - [ ] The divider drags and arrow-keys; both maps `resize()` after it moves.
-- [ ] `Esc` unwinds one thing at a time: legend filter → selection → back to read 1.
+- [ ] `Esc` unwinds one thing at a time: popup → drawer → legend filter → selection → back to read 1.
 - [ ] The app **opens on a view where its signature is visible** — confirmed by screenshot, not reasoning.
 - [ ] At phone width the splitter collapses to a column, both panes stay live and synced, and the strip
       stays pinned.
@@ -2502,8 +2520,9 @@ Run every line. None is a judgement call. **Never report a partial pass as a pas
 
 ### 6.3 The shell, the theme and the chrome
 
-- [ ] One control cluster per pane; MapLibre's own zoom suppressed; one drawer at a time, opening beside
-      the cluster; the basemap drawer ticks the basemap **actually in force**.
+- [ ] One standard control cluster for the comparison (`@strata/map-controls`, the inventory pane as its
+      secondary map); MapLibre's own zoom suppressed; one drawer at a time, opening beside the cluster and
+      resizable by its grip; the basemap drawer ticks the basemap **actually in force**.
 - [ ] The legend filters rather than fades, isolates on shift-click, clears on `Esc`, keeps its
       denominators, and drives **both** panes.
 - [ ] Every panel resizes by pointer **and** by keyboard, within a floor that keeps it readable. There is
@@ -2653,3 +2672,21 @@ numbers, this recipe's numbers and the live suite must all move together**. That
 against live sources rather than fixtures.
 
 ---
+
+
+> **Basemap set — superseded 2026-09-01.** Every reference above to a CARTO raster basemap has been
+> rewritten to the keyless **OpenFreeMap** vector pair. CARTO's raster CDN is no longer keyless: it
+> answers HTTP 200 with real map content and composites *"API KEY REQUIRED · carto.com/basemaps/apikey"*
+> across every tile, so a guard checking status code, host or the absence of a `key=` parameter passes
+> while the map is visibly branded. `tile.openstreetmap.org` fails the same way with a fixed
+> *"418 · Access blocked"* image. Only a screenshot caught either. The pair is now
+> `tiles.openfreemap.org/styles/{positron,dark}` — keyless end to end, style JSON, vector tiles,
+> glyphs and sprite alike — with Versatiles Eclipse, OpenFreeMap Liberty and OpenTopoMap offered
+> alongside. A vector basemap is authored as a genuine ESRI `VectorTileLayer` with a `styleUrl`;
+> only the raster entry keeps `templateUrl` and its `{level}/{col}/{row}` tokens. The suites assert
+> **behaviour**, not the URL: two different tiles must differ in bytes, and a style must parse with
+> every host it delegates to keyless too. See `strata/docs/troubleshooting.md` §5.
+>
+> **Basemap set — superseded again 2026-10-13.** OpenFreeMap is gone from the catalog (deny-listed);
+> retired `ofm-*` ids still resolve through the catalog's aliases. The pair is now the catalog's
+> faint-shading pair, OSM Gray (`vt-gray`) ↔ OSM Gray Dark (`vt-gray-dark`), on `tiles.versatiles.org`.

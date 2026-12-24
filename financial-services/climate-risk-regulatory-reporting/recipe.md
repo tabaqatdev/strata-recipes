@@ -763,7 +763,7 @@ its `buttonClick` payload — that is what `setUrlParam` writes, and it is why t
               "children": [
               { "kind": "widget", "widget": { "id": "stage", "type": "map",
                   "props": { "config": { "$ref": "layers.json" },
-                    "controls": { "navigation": true, "legend": true, "layerList": true, "basemapSwitcher": true, "scale": true } } } }
+                    "mapControls": { "scale": true } } } }
             ]}
           ]}
         ]}
@@ -824,7 +824,7 @@ greyscale printing, colour-blind readers, and a photocopied appendix.
     "--strata-border":   "#7E8795",
     "--strata-mono":     "ui-monospace, SFMono-Regular, Menlo, monospace"
   },
-  "basemap": { "follow": true, "light": "carto-positron-gl", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" }
 }
 ```
 
@@ -920,7 +920,7 @@ Every major capability, and where this design uses it — or the reason it is de
 | Capability | Used here / why not |
 |---|---|
 | **Widgets — layout & structure** (`card`, `divider`, `swipe`, `controller`, `placeholder`) | `card` for the rack and the pack cover. `placeholder` labels the `pack-export` gap until it is registered. **`swipe` deliberately not used** — a swipe divider is a scenario-comparison device and is prohibited by §2.0. `controller` not used: this app has no summonable tool belt, and a floating toolbar would read as an operator console. |
-| **Widgets — map** (`map`, `legend`, `layer-panel`, `basemap`, `measure`, `draw`, `status-bar`, `bookmarks`, `near-me`, `add-data`, `elevation`) | `map` is the stage; `legend` and the layers/basemap drawers come from `map.props.controls` (house chrome, one cluster). **`measure`/`draw` not used** — a disclosure figure is a published computation, not something a reader re-measures on screen; an ad-hoc measurement in a regulatory artefact is a liability. **`near-me` not used**: proximity is not a question this app asks, and a ring would be a straight-line buffer nobody needs. **`add-data` not used**: the evidence base is fixed for a reporting period; letting a reader add a layer breaks reproducibility. `bookmarks` not used — the `views` slides already carry the saved states, with captions. `elevation` not relevant. |
+| **Widgets — map** (`map`, `legend`, `layer-panel`, `basemap`, `measure`, `draw`, `status-bar`, `bookmarks`, `near-me`, `add-data`, `elevation`) | `map` is the stage; `legend` and the layers/basemap drawers come from the standard map-controls cluster — always on, fixed top-right (zoom in · zoom out · home | layers · basemap · legend · full screen), configured by `map.props.mapControls` (`{ "scale": true }`, no optional tools). The drawers are **resizable** (the library grip, 260–520 px by drag or arrow key, clamped to the stage; the dragged width is session state). `Esc` closes a popup first (the feature popup and the splash), then an open drawer, then the app's own steps (isolation → class filters → selection). The basemap is the catalog's faint-shading pair `vt-gray` / `vt-gray-dark` (keyless, commercial-ok): the figure is a 150/255-alpha choropleth, and OpenStreetMap's coloured ground showed through it. **`measure`/`draw` not used** — a disclosure figure is a published computation, not something a reader re-measures on screen; an ad-hoc measurement in a regulatory artefact is a liability. **`near-me` not used**: proximity is not a question this app asks, and a ring would be a straight-line buffer nobody needs. **`add-data` not used**: the evidence base is fixed for a reporting period; letting a reader add a layer breaks reproducibility. `bookmarks` not used — the `views` slides already carry the saved states, with captions. `elevation` not relevant. |
 | **Widgets — data** (`table`, `chart`, `carto`, `filter`, `query`, `date-filter`, `feature-info`, `data-actions`) | `table` three times: the rack, each provenance strip, and the pack sheet list — a strip is *data*, so it exports with the rest. **`chart` not used**: four line items do not make a chart, and a bar of "how evidenced are we" would assert exactly the thing this app derives. **`carto`/`filter`/`query` not used** — an interactive cross-filter is the collateral-exploration device prohibited by §2.0, and a reader-driven filter would make the pack irreproducible. **`date-filter` not used**: there is no time-aware layer here; the "date" that matters is a *publication* date, which is provenance, not a filter. **`feature-info` not used** — the rack table's payload carries no `layerId`, so a `feature-info` bound to it would resolve nothing; popups on the stage do this job. **`data-actions` not used**: its menu offers export/zoom on an arbitrary selection, which is exactly the ad-hoc extraction a disclosure must not contain. |
 | **Widgets — basic/media/KPI** (`text`, `image`, `embed`, `video`, `button`, `menu`, `list`/`gallery`, `kpi`, `gauge`, `sparkline`, `stacked-bar`, `share`, `theme-switch`, `lang-switch`, `page-nav`) | `text` throughout (editorial silhouette); `button` drives every figure; `kpi` ×6 for the derived counters and the evidence age; `page-nav` and `theme-switch` in the header. **`gauge` not used** — a dial implies a target and a continuum; coverage here is a count of discrete published items. **`sparkline`/`stacked-bar` not used**: both imply a trend or a composition over time, and this app reports one period. **`image`/`video`/`embed` not used** — no external asset may be fetched from inside a bank's perimeter, and an embedded iframe is precisely the external call §2.0 forbids. **`menu` not used**: the only candidate control was a framework selector, and §2.0 rules that the framework is a reporting-period setting, not a control. `share` not used — `setUrlParam` already produces the reviewer link, and a share panel implies publishing a draft. **`list`/`gallery` not used**: the rack is tabular by nature and must sort and export. |
 | **Widgets — analysis** (`analysis`, `weighted-overlay`) | **Not used.** A reader-run Turf operation would produce a number with no provenance strip — the one thing this app exists to prevent. All spatial computation happens at build time, is recorded on the method sheet, and is reproducible from §4. |
@@ -1512,6 +1512,15 @@ default UA  /4    : HTTP 200 bytes=3293
 
 ### 4.4 The reporting geography, and the count that does not reconcile
 
+> **Upstream change, 2026-10-13 (data refresh).** The layer probed below now answers **8,057** for
+> `STATE='06'`: it serves the **2010** tract geography (for example `06075010100`, which the 2020 census split), while its
+> `description` still reads *January 1, 2022 vintage*. The app is **not** rebuilt: `build/emit-layers.mjs` needs hazard
+> files that are no longer kept. It keeps its 2026-08-17 snapshot of 9,129 tracts. The live suite proves that
+> snapshot against the same publisher's `tigerWMS_Census2020/MapServer/6` (2020 Census, 9,129 CA tracts): all 9,129
+> shipped GEOIDs are in that set. A rebuild must bind that layer (`build/fetch-geography.mjs` now refuses ACS2022/6
+> while it answers anything other than 9,129).
+
+
 ```
 ### PROBE  https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2022/MapServer/6
 ### where = STATE='06'
@@ -1984,8 +1993,8 @@ to top): `ca-tracts` · `nri-tracts` · `cgs-unevaluated` · `cgs-liquefaction` 
   (T5/T6), and from the Cal OES flood layer, whose native `sr` is **3310** as well.
 - **Bind by endpoint, never by title** (T7). Put the endpoint *and* the vintage string in each layer's
   `attribution`.
-- Basemap: keyless, `carto-positron-gl` with `theme.basemap.dark = carto-dark-gl` (§2.4). Never a keyed
-  provider.
+- Basemap: keyless, the catalog's faint-shading pair `vt-gray` with `theme.basemap.dark = vt-gray-dark` (§2.4),
+  authored in `layers.json` as a `VectorTileLayer` + `styleUrl`. Never a keyed provider.
 - Symbology is genuine ESRI `drawingInfo`: `uniqueValue` on `FHSZ_Description` for both FHSZ layers **with
   all four values** including `NonWildland` (T6), polygon fills at alpha 40/255, `esriSMSCircle` for the
   register points — never `esriSMSPath`.
@@ -2092,7 +2101,7 @@ checks this app's own argument depends on — each one fails a specific way this
 signature is visible — **confirmed by screenshot, not by reasoning** (the rack and its counter must be above
 the fold on a 1280×800 laptop, or the argument is invisible on first paint); `responsive.small` at phone
 width keeps the stage sticky at 46vh with the rack readable; the legend filters rather than fades and keeps
-every denominator (`1,396 of 9,129`); one control cluster on the map with one drawer at a time; and every
+every denominator (`1,396 of 9,129`); one control cluster on the map with one (resizable) drawer at a time; and every
 cap says so on screen.
 
 ---

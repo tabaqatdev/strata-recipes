@@ -749,8 +749,10 @@ Numerals are written by `build-sets.mjs` (§5.2) and asserted in §6.1 — **non
                   "children": [
                     { "kind": "widget", "widget": { "id": "stage", "type": "map",
                         "props": { "config": { "$ref": "layers.json" },
-                                   "controls": { "navigation": true, "layerList": true, "basemapSwitcher": true,
-                                                 "legend": true, "scale": true, "cluster": true } } } }
+                                   /* the standard map controls: the fixed cluster, resizable drawers,
+                                      Esc = popup → panels → app. No tools. */
+                                   "mapControls": { "scale": true,
+                                                    "basemap": { "theme": { "light": "vt-gray", "dark": "vt-gray-dark" } } } } } }
                   ] },
                 { "kind": "card", "gap": 8, "style": { "padding": "14px 16px" }, "children": [
                   { "kind": "widget", "widget": { "id": "reading", "type": "kpi",
@@ -850,7 +852,7 @@ where the app is telling you it does not know**.
     "--strata-elevation-2": "0 8px 28px rgba(25,23,20,0.10)",
     "--strata-motion-base": "160ms"
   },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" }
 }
 ```
 
@@ -882,8 +884,9 @@ both themes**, because a reader comparing a printed page against the screen must
 the same thing; only the text and label tokens take per-mode variants, which is where the contrast rule
 actually bites.
 
-**Basemap.** Keyless OSM-derived throughout — CARTO Positron in light, CARTO Dark Matter in dark — and the
-map follows the theme by default. The authored `layers.json` basemap wins on mount, and the `theme-switch`
+**Basemap.** Keyless OSM-derived throughout, from the one basemap catalog — the faint-shading pair, VersaTiles
+**OSM Gray** (`vt-gray`) in light and **OSM Gray Dark** (`vt-gray-dark`) in dark, both `commercial-ok` — so the
+low-alpha footprint and comparison fills read on a quiet ground — and the map follows the theme by default. The authored `layers.json` basemap wins on mount, and the `theme-switch`
 declares `initial: "light"` to match `theme.mode`. No proprietary or API-keyed provider appears anywhere.
 
 ### 2.6 Capability sweep
@@ -912,7 +915,7 @@ it" is not a reason.
 | `share` | Deep link + embed snippet, carrying `section` and `rule` so a quoted number arrives with its comparison rule attached. |
 | `theme-switch` | Header. `initial: "light"` matches `theme.mode`; the basemap follows. |
 | `legend` | The key. **`interactive: false`** on purpose — an interactive legend's `setDefinition` would clobber the rule filter (§2.4). |
-| `layer-panel` / `basemap` / `status-bar` controls | Present through the house map-controls cluster (`layerList`, `basemapSwitcher`, `scale`). `status-bar` as a widget is **not used** — a coordinate readout is operator chrome and this page is read, not operated. |
+| `layer-panel` / `basemap` / `status-bar` controls | Present through the standard map-controls cluster (`mapControls`): one fixed cluster, one drawer at a time beside it — **resizable** by its edge grip (drag or arrow keys, 260–520 px). `Esc` closes an open popup first, then the drawer, then the app's own steps. `status-bar` as a widget is **not used** — a coordinate readout is operator chrome and this page is read, not operated. |
 | `filter` / `query` / `date-filter` panels | **Not used.** A query builder over a 58-county snapshot invites arbitrary SQL whose only honest slices are *rule* and *span pair*, both of which the story already owns; and a second filter surface on the same layer collides with the rule buttons exactly as the legend would. `date-filter` has nothing to bind to — there is no time field, only two named spans. |
 | `carto` panel | **Not used.** A CARTO-style cross-filter list is a sibling's analytics silhouette and would make the app read as a data explorer rather than a report. |
 | `swipe` | **Not used, and barred.** Two synced panes over one geography is a sibling's signature device, and this app compares **one measure at two times**, not two measures at one time. |
@@ -1429,6 +1432,10 @@ $ curl -s -X POST "https://wonder.cdc.gov/controller/datarequest/D76"
 HTTP 411     (CDC WONDER requires an XML request body and a session; not a machine-bindable lane)
 ```
 
+> **2026-10-13 re-probe:** `data.ca.gov` (dataset page 308 → 200; CKAN `package_show` 200) now answers, but every
+> resource it lists is a `data.chhs.ca.gov` URL, and `data.chhs.ca.gov` still returns 403 `error code: 1009` to the
+> page, the API and the file itself. The lane stays empty; the live suite asserts the block where the files live.
+>
 > **MI-14 — `error code: 1009` is a Cloudflare *client-geography* rule, not a bot rule.** It is returned
 > identically to `curl`, to a Chrome user agent and to the CKAN API, on both hosts, and it is the same
 > standing block that defeats every discovery path on these two portals. **The important consequence is
@@ -1577,7 +1584,7 @@ $ grep -n "rows\|features" strata/packages/state/src/store.ts
 | **MI-11** | `chrreleaseyear` empty on **9 of 24** spans | change | §5.2 |
 | **MI-12** | The file and the publisher's documentation **disagree about breaks**, both directions | change | §5.2, §6.1 |
 | **MI-13** | The change file sends **no CORS header at all** | change | §5.1 |
-| **MI-14** | `data.ca.gov` / `data.chhs.ca.gov` → **403 `error code: 1009`**, a client-geography block | empty lane | §2.6, §6.2 |
+| **MI-14** | `data.ca.gov` / `data.chhs.ca.gov` → **403 `error code: 1009`**, a client-geography block. **2026-10-13:** `data.ca.gov`’s catalogue now answers 200, but every file it lists is on `data.chhs.ca.gov`, still 403 | empty lane | §2.6, §6.2 |
 | **MI-15** | `analytic_data2025_v2` and `_v3` serve **identical bytes** | change | §5.1 |
 | **MI-16** | The analytic CSV has **two header rows** | change | §5.2 |
 | **MI-17** | Counties layer: `objectIdFieldName` absent in the doc, present in the query; **`Population` is a 2014 estimate** | geography | §5.2, §6.1 |
@@ -1691,10 +1698,10 @@ Two operational layers, keyless OSM basemap, everything EPSG:4326.
   "initialState": { "viewpoint": { "targetGeometry": {
     "xmin": -124.41, "ymin": 32.53, "xmax": -114.13, "ymax": 42.01,
     "spatialReference": { "wkid": 4326 } } } },
-  "baseMap": { "title": "CARTO Positron", "baseMapLayers": [ {
-    "id": "carto-positron", "layerType": "WebTiledLayer",
-    "templateUrl": "https://basemaps.cartocdn.com/light_all/{level}/{col}/{row}.png",
-    "copyright": "© OpenStreetMap contributors, © CARTO" } ] },
+  "baseMap": { "title": "OSM Gray (VersaTiles)", "baseMapLayers": [ {
+    "id": "vt-gray", "layerType": "VectorTileLayer",
+    "styleUrl": "https://tiles.versatiles.org/assets/styles/gray/style.json",
+    "copyright": "© OpenStreetMap contributors · ESA WorldCover 2021 · style © VersaTiles" } ] },
   "operationalLayers": [
     {
       "id": "sets", "title": "Where the organisation worked, and what it is compared against",
@@ -1821,7 +1828,7 @@ Run in a fresh project, in order.
    pinned map stage on the right that repaints as each section is advanced. Below the story, a 58-row
    county table and the export row. React `<StrataApp>`. English only, LTR."*
 2. **`/create-map`** — *"Create `layers.json` from `data/sets.geojson` and `data/change.geojson`,
-   EPSG:4326, CARTO Positron basemap, initial viewpoint −124.41,32.53 → −114.13,42.01, opening with `sets`
+   EPSG:4326, OSM Gray (`vt-gray`) basemap, initial viewpoint −124.41,32.53 → −114.13,42.01, opening with `sets`
    filtered to `rule = 'A'` and `change` filtered to `span_pair = '2013-2015>2018-2020'`."*
 3. **`/symbology`** — *"Give `sets` a uniqueValue renderer on `role` with three classes — footprint
    (amber, dashed outline, labelled GENERATED), comparison (teal), not in this comparison (hollow). Give
@@ -1936,7 +1943,7 @@ qualifies it.
 | B12 | Click **Alpine County** | Popup, table row and detail pane all read **"suppressed — not published for this span"** and **"unreliable"**; no cell shows `0` or a blank |
 | B13 | Export the CSV | Open it: `publisher_flag`, `trend_break_note`, `programme_generated`, `change_basis` and `context_basis` are present as **columns**; a suppressed row's change cell is **empty with `publisher_flag = suppressed`**, never `0` |
 | B14 | Compose the PDF | The composed page carries the hero disclaimer, the reading with its rule and `n`, the footer's four provenance lines and the empty-lane note. **It does not read as an evidence dossier** — no threshold, no authority, no cohort list |
-| B15 | Toggle to dark | Every informational role still clears 4.5:1 against computed styles; the basemap swaps to CARTO Dark Matter; the two data hues are unchanged; no numeral changes |
+| B15 | Toggle to dark | Every informational role still clears 4.5:1 against computed styles; the basemap swaps to OSM Gray Dark (`vt-gray-dark`); the two data hues are unchanged; no numeral changes |
 | B16 | Resize to `small` | The body collapses to a column, the stage moves **above** the rail and stays sticky at 44 vh, the numerals become a two-column grid and **none is dropped** |
 | B17 | Watch the page for 120 s with no input | **Nothing changes.** No auto-advance, no rotation, no refresh, no freshness indicator, no interrupt |
 | B18 | Search the DOM and the network log | **Zero outbound requests** after first paint other than basemap tiles; no request to `countyhealthrankings.org`, `data.cdc.gov`, `services.gis.ca.gov` or any CDPH host |
@@ -2091,5 +2098,27 @@ Seven entries. Each cost something in this build, and each is written **symptom 
   `https://www.census.gov/programs-surveys/acs/guidance/comparing-acs-data.html` — the non-overlapping
   period rule that the PLACES release overlap of §4.1 mirrors.
 
-**Basemap.** CARTO Positron / Dark Matter over OpenStreetMap data — keyless, © OpenStreetMap contributors,
-© CARTO.
+**Basemap.** VersaTiles OSM Gray / OSM Gray Dark over OpenStreetMap data — keyless, from the `@strata/map-controls`
+catalog: © OpenStreetMap contributors · ESA WorldCover 2021 · style © VersaTiles.
+
+
+> **Basemap set — superseded 2026-09-01.** Every reference above to a CARTO raster basemap has been
+> rewritten to the keyless **OpenFreeMap** vector pair. CARTO's raster CDN is no longer keyless: it
+> answers HTTP 200 with real map content and composites *"API KEY REQUIRED · carto.com/basemaps/apikey"*
+> across every tile, so a guard checking status code, host or the absence of a `key=` parameter passes
+> while the map is visibly branded. `tile.openstreetmap.org` fails the same way with a fixed
+> *"418 · Access blocked"* image. Only a screenshot caught either. The pair is now
+> `tiles.openfreemap.org/styles/{positron,dark}` — keyless end to end, style JSON, vector tiles,
+> glyphs and sprite alike — with Versatiles Eclipse, OpenFreeMap Liberty and OpenTopoMap offered
+> alongside. A vector basemap is authored as a genuine ESRI `VectorTileLayer` with a `styleUrl`;
+> only the raster entry keeps `templateUrl` and its `{level}/{col}/{row}` tokens. The suites assert
+> **behaviour**, not the URL: two different tiles must differ in bytes, and a style must parse with
+> every host it delegates to keyless too. See `strata/docs/troubleshooting.md` §5.
+
+> **Basemap set and map controls — superseded 2026-10-13.** OpenFreeMap is removed from the catalog (and
+> deny-listed); the pair above is now the catalog's faint-shading pair `vt-gray` / `vt-gray-dark`
+> (VersaTiles GL — style, tiles, glyphs and sprite on `tiles.versatiles.org`, `commercial-ok`). The map
+> widget's legacy `controls` flags are now `mapControls`: the standard cluster (zoom in · zoom out · home |
+> layers · basemap · legend · full screen), one resizable drawer at a time (edge grip, drag or arrow keys,
+> 260–520 px), and Esc closes one layer per press — an open popup first, then the drawer, then the app's own steps
+> (since map-controls 1.0.3: drawer 40 < popup 42 < cluster 43; the status line 60 and splash 100 stay above). The recipe keeps `scale: true`; the shipped app has never rendered a scale bar.

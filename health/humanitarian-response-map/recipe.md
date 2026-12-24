@@ -411,7 +411,7 @@ above it, the key floats top-right, and the uncovered-cell list is a right-docke
 │                                                                    │ KEY               │ │
 │                                                                    │ ■ uncovered       │ │
 │   FULL-BLEED MAP — one polygon per sector × district,              │ ■ covered         │ │
-│   painted by coverage_state. No basemap clutter; OSM Positron.     │ ▨ not reported    │ │
+│   painted by coverage_state. No basemap clutter; OSM Gray (VT).    │ ▨ not reported    │ │
 │                                                                    │ ▧ no estimate     │ │
 │                                                                    └───────────────────┘ │
 │                                                                 ┌────────────────────────┤
@@ -482,8 +482,10 @@ Widget ids are the connection endpoints. `config: { "$ref": "layers.json" }` is 
 
           { "kind": "widget", "widget": { "id": "the-map", "type": "map", "props": {
               "config": { "$ref": "layers.json" },
-              "controls": { "navigation": true, "layerList": true, "basemapSwitcher": true,
-                            "legend": false, "scale": true, "cluster": true, "position": "top-left" }
+              /* the standard map controls: the fixed cluster top-right (zoom in · zoom out · home | layers ·
+                 basemap · legend · full screen), resizable drawers, Esc = popup → panels → app. No tools. */
+              "mapControls": { "scale": true,
+                               "basemap": { "theme": { "light": "vt-gray", "dark": "vt-gray-dark" } } }
             } } },
 
           /* the extent reader — see the New-widget block, §2.7. Zero-height. */
@@ -684,7 +686,7 @@ finding is drawn in greys of decreasing weight, and the two honesty states get t
     "--strata-elevation-2": "0 6px 24px rgba(16,19,25,0.14)",
     "--strata-motion-base": "140ms"
   },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" }
 }
 ```
 
@@ -709,8 +711,10 @@ information — it separates, it does not state. **Colour is never the only chan
 `no_estimate` also carry a hatch pattern in the map fill and a spelled-out word in the table, the popup and
 every export, because four states distinguished only by hue fail for a reader who cannot separate them.
 
-**Basemap.** Keyless OSM-derived throughout — CARTO Positron in light, CARTO Dark Matter in dark — and the
-map follows the theme by default. The authored `layers.json` basemap wins on mount. No proprietary or
+**Basemap.** Keyless OSM-derived throughout, from the one basemap catalog — the faint-shading pair, VersaTiles
+**OSM Gray** (`vt-gray`) in light and **OSM Gray Dark** (`vt-gray-dark`) in dark, both `commercial-ok` — and the
+map follows the theme by default. Being GL styles, their place labels are shaped by MapLibre, so the Latin-label
+rewrite applies to the default basemap. The authored `layers.json` basemap wins on mount. No proprietary or
 API-keyed provider appears anywhere.
 
 ### 2.6 Capability sweep
@@ -731,7 +735,7 @@ it" is not a reason.
 | `data-actions` | Quick actions on a selected cell (zoom / flash / view in table / export). |
 | `print` | The PDF composition of the current board. |
 | `share` | Deep link + embed snippet for the current view. |
-| `layer-panel` / `basemap` controls | Present through the house map-controls cluster. |
+| `layer-panel` / `basemap` controls | Present through the standard map-controls cluster (`mapControls`): one fixed cluster top-right, one drawer at a time beside it — **resizable** by its edge grip (drag or arrow keys, 260–520 px) — stopping above the chip row. `Esc` closes one layer per press: an open popup first, then the drawer, then the app's own steps (splash → record → sector). Stacking (map-controls 1.0.3): drawer 40 < popup 42 < cluster 43 < splash 60. |
 | `filter` / `query` / `date-filter` panels | **Not used.** A query builder invites arbitrary SQL over a cell grid whose only honest slice is *sector*; and a second filter surface on one layer collides with the chips (§2.4). `date-filter` additionally has nothing to bind to — there is no time field. |
 | `chart` / `carto` panels | **Not used.** Both read well as analytics chrome and both are owned as signature devices by siblings (a brushable-chart rail and a CARTO-style cross-filter list). This app's analytic surface is the strip. |
 | `feature-info` | **Not used.** The cell popup carries the same content with less chrome, and a pinned detail pane pulls the design towards a record browser. |
@@ -1482,10 +1486,10 @@ Two operational layers, keyless OSM basemap, everything EPSG:4326.
   "initialState": { "viewpoint": { "targetGeometry": {
     "xmin": 60.5, "ymin": 29.4, "xmax": 74.9, "ymax": 38.5,
     "spatialReference": { "wkid": 4326 } } } },
-  "baseMap": { "title": "CARTO Positron", "baseMapLayers": [ {
-    "id": "carto-positron", "layerType": "WebTiledLayer",
-    "templateUrl": "https://basemaps.cartocdn.com/light_all/{level}/{col}/{row}.png",
-    "copyright": "© OpenStreetMap contributors, © CARTO" } ] },
+  "baseMap": { "title": "OSM Gray (VersaTiles)", "baseMapLayers": [ {
+    "id": "vt-gray", "layerType": "VectorTileLayer",
+    "styleUrl": "https://tiles.versatiles.org/assets/styles/gray/style.json",
+    "copyright": "© OpenStreetMap contributors · ESA WorldCover 2021 · style © VersaTiles" } ] },
   "operationalLayers": [
     {
       "id": "cells", "title": "Coverage against counted need",
@@ -1583,7 +1587,7 @@ Run in a fresh project, in order.
    numerals, a wrapping row of sector chips, and a right-docked list of uncovered cells. React
    `<StrataApp>`. English only, LTR."*
 2. **`/create-map`** — *"Create `layers.json` from `data/cells.geojson` and `data/admin1.geojson`,
-   EPSG:4326, CARTO Positron basemap, initial viewpoint 60.5,29.4 → 74.9,38.5, opening filtered to
+   EPSG:4326, OSM Gray (`vt-gray`) basemap, initial viewpoint 60.5,29.4 → 74.9,38.5, opening filtered to
    `sector_code = 'HEA'`."*
 3. **`/symbology`** — *"Give `cells` a uniqueValue renderer on `coverage_state` with four classes:
    `uncovered` deep magenta solid at alpha 40, `covered` green solid at alpha 34, `not_reported` a diagonal
@@ -1672,7 +1676,7 @@ to lie"** — every case below is an attempt to produce a number the data does n
 | B8 | Click the **same row again** | The selection **releases** — highlight cleared, popup closed, map not flying |
 | B9 | Export the CSV | Open it: `coverage_state`, `presence_period`, `needs_period` and `basis` are present as **columns**, and a `no_estimate` row's `pin_total` cell is **empty with `coverage_state = no_estimate`**, never `0` |
 | B10 | Export the PDF | The composed page carries the basis line and both vintages |
-| B11 | Toggle to dark | Every state colour still clears 4.5:1 (R3 re-run against computed styles); the basemap swaps to CARTO Dark Matter; the numerals do not change |
+| B11 | Toggle to dark | Every state colour still clears 4.5:1 (R3 re-run against computed styles); the basemap swaps to OSM Gray Dark (`vt-gray-dark`); the numerals do not change |
 | B12 | Resize the right panel to its minimum, then to `small` breakpoint | The panel re-docks to the bottom, the chip row scrolls, the strip keeps five numerals |
 | B13 | Watch the board for 120 s with no input | **Nothing changes.** No rotation, no auto-advance, no refresh, no freshness indicator, no interrupt |
 | B14 | Search the DOM for a grand total | No element sums `pin_total` across sectors |
@@ -1838,5 +1842,25 @@ constraint against a *delivery-total* denominator — which is the denominator t
 
 **Software** — `@strata/schema`, `@strata/core-map`, `@strata/actions`, `@strata/data-source`,
 `@strata/theme`, `@strata/export`; the component manifest for every config key used; and the app-design
-guide for the silhouette rules. **Basemaps** — OpenStreetMap contributors, © CARTO (Positron / Dark Matter),
-keyless.
+guide for the silhouette rules. **Basemaps** — OpenStreetMap contributors · VersaTiles (OSM Gray / OSM Gray Dark), keyless, from the
+`@strata/map-controls` catalog.
+
+
+> **Basemap set — superseded 2026-09-01.** Every reference above to a CARTO raster basemap has been
+> rewritten to the keyless **OpenFreeMap** vector pair. CARTO's raster CDN is no longer keyless: it
+> answers HTTP 200 with real map content and composites *"API KEY REQUIRED · carto.com/basemaps/apikey"*
+> across every tile, so a guard checking status code, host or the absence of a `key=` parameter passes
+> while the map is visibly branded. `tile.openstreetmap.org` fails the same way with a fixed
+> *"418 · Access blocked"* image. Only a screenshot caught either. The pair is now
+> `tiles.openfreemap.org/styles/{positron,dark}` — keyless end to end, style JSON, vector tiles,
+> glyphs and sprite alike — with Versatiles Eclipse, OpenFreeMap Liberty and OpenTopoMap offered
+> alongside. A vector basemap is authored as a genuine ESRI `VectorTileLayer` with a `styleUrl`;
+> only the raster entry keeps `templateUrl` and its `{level}/{col}/{row}` tokens. The suites assert
+> **behaviour**, not the URL: two different tiles must differ in bytes, and a style must parse with
+> every host it delegates to keyless too. See `strata/docs/troubleshooting.md` §5.
+
+> **Basemap set and map controls — superseded 2026-10-13.** OpenFreeMap is removed from the catalog (and
+> deny-listed); the pair above is now the catalog's faint-shading pair `vt-gray` / `vt-gray-dark`
+> (VersaTiles GL — style, tiles, glyphs and sprite on `tiles.versatiles.org`). The map widget's legacy
+> `controls` flags are now `mapControls` (the standard cluster, resizable drawers, Esc = popup → panels →
+> app). The recipe keeps `scale: true`; the shipped app has never rendered a scale bar.

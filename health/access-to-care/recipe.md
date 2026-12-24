@@ -71,7 +71,7 @@ COUNTY="Sacramento County" node test-render.mjs   # ...and in an urban county
 | `RECIPE.md` | this file — the buildable spec |
 | `DESIGN-PROPOSAL.md` | the design deliverable this recipe was written from: business analysis, three silhouettes, ASCII skeleton, `AppLayout` sketch, 18 connections, `ThemeSpec`, bindings, capability sweep, two §10.3 new-widget blocks. **Absent from this working copy** — nothing in this file depends on it, and §2 carries its own layout, theme, bindings and connections |
 | `build_access_catalog.py` → `access-catalog-ca.json` | the catalog builder — parses `.private/data_sources/data_sources_ca.md` (2,339 services), role-tags them for access to care, and appends the 26 internet-verified external feeds with their load-bearing gotchas |
-| `app/index.html` | **Access to Care — "Who's Outside"**, self-contained: the draggable coverage curve with its statutory and as-granted rules, five live KPIs, the map with on-map basemap/layer controls, the who-is-outside cohort list, the evidence + provenance strip, the cohort dossier, the SB 1300 closure page, the printable hearing packet, deep-linkable state, three drag gutters, **dark by default** with a light print/counter mode, EN |
+| `app/index.html` | **Access to Care — "Who's Outside"**, self-contained: the draggable coverage curve with its statutory and as-granted rules, five live KPIs, the map with the standard map controls (`@strata/map-controls`: one cluster, resizable Layers / Basemap drawers), the who-is-outside cohort list, the evidence + provenance strip, the cohort dossier, the SB 1300 closure page, the printable hearing packet, deep-linkable state, three drag gutters, **dark by default** with a light print/counter mode, EN |
 | `app/test-access.mjs` | Regression test that **extracts the shipped functions out of `index.html`** and checks them against live data — typed-field coercion, point-in-polygon with holes, the distance-**OR**-time rule, curve monotonicity, band conservation, population apportionment in both the rural and the urban regime, the origin cap — plus every trap in §4 reproduced on the wire |
 | `app/drive-access.mjs` | Headless drive of the **signature loop**: loads a county the way the app does, measures every origin on the road network under both origin policies, sweeps the threshold, flips the exception, and closes the county hospital |
 | `app/test-render.mjs` | Boots the **shipped inline script** in a stubbed DOM + stubbed MapLibre against live data, and asserts every panel is actually populated — the render-time class of bug a browser only reports as "something went wrong" |
@@ -274,9 +274,27 @@ The full ASCII skeleton (desktop + phone) is in `DESIGN-PROPOSAL.md` §3. In sho
 `header` holds the county / service-line / standard pickers, the packet button, `theme-switch`,
 `lang-switch` and `page-nav`; the `footer` carries the scope line.
 
-**Map-anchored controls (bottom-right stack).** `basemap` (globe glyph → keyless gallery), `layers`
-(show / hide / remove per operational layer), then `+/−`. ⚠ MapLibre **prepends** controls in a
-bottom corner, so add navigation *first* for the two buttons to sit *above* it.
+**Map controls — the standard cluster** (`@strata/map-controls`, updated 2026-10-13 to 1.0.3). The map
+carries the fixed cluster top-right — zoom in · zoom out · home | layers · basemap · legend · full
+screen — which the app never reorders or removes; *home* fits the county. The **Layers** drawer (show /
+hide, reorder, transparency, inline legend, *Layer information* per operational layer) and the
+**Basemap** gallery open beside it, one at a time, and are **resizable** by their edge grip (drag or
+arrow keys, 260–520 px; the dragged width is session state, never saved). Keyboard: `L` layers ·
+`B` basemap · `G` the verdict legend · `F` fit · `Esc`. **Esc closes one thing at a time: an open
+popup first, then an open drawer, then the app's own steps** — one layer per press (the hearing packet → the legend isolate →
+the legend filter → the selection). Stacking (1.0.3): drawer 40 < map popup 42 < cluster + grip 43 <
+the hearing packet (a modal, 60), so a popup is never hidden by an open drawer. Configure it on the map widget:
+
+```jsonc
+"mapControls": {
+  "tools": {},                         // no optional tool — search / locate / measure / draw stay "not built" (§2.5)
+  "scale": true,                       // as this recipe asks ("navigation/scale"); the shipped app renders no scale bar — see the README
+  "basemap": {
+    "theme": { "follow": true, "light": "osm", "dark": "osm-dark" },
+    "recommendedExtras": ["opentopomap"] // terrain is why a rural drive is 90 minutes
+  }
+}
+```
 
 ### 2.2 Theme
 
@@ -311,12 +329,14 @@ paper · red = outside**. KPI numerals are tabular.
 surface is ours to theme — MapLibre ships a white popup, a translucent white attribution plate and a
 white scalebar regardless of the palette, and paper is white whatever is on screen. Left alone, the
 dark theme's light `--fg` would put **white text on a white popup**. So the app defines a single
-`--ink-on-light` token, re-themes the popup to the app's own panel, pins the attribution and scalebar
+`--ink-on-light` token, has the popup take the app's own panel (since map-controls 1.0.3 the library's
+themed popup card does the light / dark colours; the app only sets `--smc-popup-bg` to its panel and keeps
+its card shape), pins the attribution and scalebar
 to that token, gives native `option` lists explicit colours, and ships an `@media print` block that
 forces the light tokens **whichever theme is on screen** — so the hearing packet always prints as a
 dark-on-white document rather than a screenshot of a dark console. The map's own ink is a second
 palette (`mapInk()`), because MapLibre paint cannot read CSS variables; it is re-applied on every
-theme flip through `applyBasemap` → `styledata` → `buildLayers`.
+theme flip (the map controls' basemap swap → `onRestyle` → re-add the layers, then re-paint the ink).
 
 **Chrome (rebuilt 2026-07-29).** The header is **app-shell chrome, not a condensed toolbar**
 (`COMPONENT-MANIFEST` §2.4, §8.2 *"give the app real chrome"*). Three regions, in the order the guide
@@ -338,10 +358,15 @@ the active page with **`aria-current="page"`**, not just a CSS class. Below 1,24
 wraps to its own line; below 860 px it collapses behind a **"Standard & origins" disclosure** — the
 recipe's bottom-dock sheet, minus the dock.
 
-**Basemap gallery — keyless, OSM-derived only, user-switchable:** **CARTO Dark Matter** (default,
-paired to the dark mode) · **CARTO Positron** (the quietest ground for the light / print mode) ·
-CARTO Voyager · OpenStreetMap · **OpenTopoMap** — the last is not decorative: terrain is *why* a rural drive is 90
-minutes, and a hearing audience recognises the mountain between them and the hospital.
+**Basemaps — the one keyless catalog, user-switchable** (`@strata/map-controls/basemaps`): the theme
+pair is **OpenStreetMap Dark (`osm-dark`, default, paired to the dark mode) / OpenStreetMap (`osm`)**
+for the light / print mode, and **OpenTopoMap (`opentopomap`)** is this app's one Recommended extra — not
+decorative: terrain is *why* a rural drive is 90 minutes, and a hearing audience recognises the mountain
+between them and the hospital. The rest of the catalog sits in the gallery under *More basemaps*.
+OpenFreeMap is **removed** (deny-listed); retired ids (`ofm-dark`, `ofm-positron`, `opentopo`, …)
+still resolve through the catalog's aliases. The quiet `vt-gray` / `vt-gray-dark` pair was compared
+on 2026-10-13 and not adopted: the map's argument is carried by opaque verdict circles, which read on
+the OSM ground in both modes.
 ⚠ **MapLibre paint cannot read CSS variables**, so ink-coloured layers (the inside/outside surfaces,
 the route line) must be **re-painted on every light↔dark basemap flip**. Polygon fills ~40/255 so the
 coverage surface, the HPSA overlay and the tracts stack readably.
@@ -404,7 +429,8 @@ reliable"*. **Never a green tick on a modelled result.**
   thresholds against a published standard, not weights: the app still scores nothing.
 - **WIF `connections`** — §2.7; plus `dataSource.fromWidget:"access"` linking **seven** widgets with
   none, and `sourceId` linking two more.
-- **Panels/widgets** — `layer-panel` and `basemap` as **map-anchored controls**, plus `legend`,
+- **Panels/widgets** — the layer list and the basemap gallery as the **standard map controls**
+  (`mapControls`, §2.1), plus `legend`,
   `feature-info`, `data-actions`, `filter` ×3, `query`, `analysis`, `near-me` (the public-counter
   "how far am I" mode), `add-data` (catalog drawer over the 2,339-service library), `draw`/`measure`
   (both revert to `identify`), `bookmarks`, `share`, `status-bar`.
@@ -934,9 +960,9 @@ H. Accessibility to WCAG 2.2 AA, which is not optional for a public-hearing deli
    (not just aria-label, which would trip 2.5.3); page nav is a <nav> with aria-current="page";
    :focus-visible rings on everything; prefers-reduced-motion honoured, including the map's flyTo.
 
-I. Controls + export: navigation/scale/geolocate; put the LayerPanel and BasemapPanel on the map as
-   bottom-right controls ABOVE the zoom cluster (MapLibre prepends in bottom corners - add
-   navigation first), with per-layer show/hide/remove; Legend, Measure + Draw (both revert to
+I. Controls + export: the standard map controls (mapControls in §2.1: the fixed cluster top-right,
+   the resizable Layers / Basemap drawers, theme pair osm / osm-dark + OpenTopoMap, scale; Esc
+   closes a popup, then a drawer, then the app's steps), with per-layer show/hide/remove; Legend, Measure + Draw (both revert to
    identify), search (Nominatim) -> "am I outside?", and a status bar. Re-paint the ink-coloured
    layers on every light<->dark basemap flip (MapLibre paint cannot read CSS variables). Wire
    /export report as the hearing packet (the curve + the threshold and its authority + the outside
@@ -1119,3 +1145,22 @@ that reads, at a glance, as this one.
 - **Writes 🔶:** a county's own verification note on a place ("confirmed with the hospital
   2026-08-01", "AAS contested") via `updateRecord` behind `assertEsriBackend`; everything else is
   read-only and works unchanged on Strata Serve.
+
+
+> **Basemap set — superseded 2026-09-01.** Every reference above to a CARTO raster basemap has been
+> rewritten to the keyless **OpenFreeMap** vector pair. CARTO's raster CDN is no longer keyless: it
+> answers HTTP 200 with real map content and composites *"API KEY REQUIRED · carto.com/basemaps/apikey"*
+> across every tile, so a guard checking status code, host or the absence of a `key=` parameter passes
+> while the map is visibly branded. `tile.openstreetmap.org` fails the same way with a fixed
+> *"418 · Access blocked"* image. Only a screenshot caught either. The pair is now
+> `tiles.openfreemap.org/styles/{positron,dark}` — keyless end to end, style JSON, vector tiles,
+> glyphs and sprite alike — with Versatiles Eclipse, OpenFreeMap Liberty and OpenTopoMap offered
+> alongside. A vector basemap is authored as a genuine ESRI `VectorTileLayer` with a `styleUrl`;
+> only the raster entry keeps `templateUrl` and its `{level}/{col}/{row}` tokens. The suites assert
+> **behaviour**, not the URL: two different tiles must differ in bytes, and a style must parse with
+> every host it delegates to keyless too. See `strata/docs/troubleshooting.md` §5.
+>
+> **Superseded again 2026-10-12/13.** OpenFreeMap is now on the catalog's deny-list and no longer
+> offered. The basemaps are the one keyless `@strata/map-controls` catalog: theme pair `osm` /
+> `osm-dark`, with `opentopomap` as the Recommended extra (§2.2); the `ofm-*` ids above resolve
+> through `BASEMAP_ALIASES`.

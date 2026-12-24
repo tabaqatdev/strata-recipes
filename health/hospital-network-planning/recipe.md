@@ -603,7 +603,7 @@ Five rules follow from that sentence, and this design is held to all five.
 | # | The rule the template fixes | How this app obeys it |
 |---|---|---|
 | 1 | The rank panel is **at most one third** of the width and sits **beside** the map — never above it, never a full-width table | `splitter` `orientation:"h"`, `sizes:[32,68]`, `minSizes:[22,50]`. The rail's floor is the width at which a rank numeral, a title and the decomposition bar are all still readable |
-| 2 | Candidates are **symbolized #1..N on the map**, with a selection halo on the adopted one | a `uniqueValue` renderer on `RANK` for 1–9 and a `classBreaks` band beyond, with a `#5aa9ff` halo ring — **measured 7.70:1** against the dark basemap and **6.42:1** against the light one |
+| 2 | Candidates are **symbolized #1..N on the map**, with a selection halo on the adopted one | a `uniqueValue` renderer on `RANK` for 1–9 and a `classBreaks` band beyond, with a halo ring — a per-mode pair, `#5aa9ff` / `#1d4ed8`, **measured 6.08:1** against the dark basemap (`vt-gray-dark`) and **6.15:1** against the light one (`vt-gray`; 4.17:1 on its darkest fill) |
 | 3 | The loop is **`rowSelect` ⇄ `featureSelect` — bidirectional or not at all** | four wires, C1–C4 in §2.7. A second click on an adopted row **releases** it: an empty `oids` clears the halo, closes the popup and stops the fly |
 | 4 | **Pin two and compare** | the pin toggle publishes the pinned set as an output; the tray is a non-modal `window` that a `showHide` opens on the first pin |
 | 5 | The **summary stats sit at the foot of the rail**, not in a header band | four `kpi` cards in the rail's footer, carrying the group's own standing exposure figure (§2.5) |
@@ -637,8 +637,8 @@ map**, and that is the most visible moment in the app.
 
 ```
 ┌ HEADER ──────────────────────────────────────────────────────────────────────────────────┐
-│ ▣ The Capital Slate     Where the next unit of capacity returns most — and what it takes  │
-│                         from our own sites.                             [ Light / Dark ] │
+│ ▣ Hospital Network Planning     Where the next unit of capacity returns most — and what  │
+│                                 it takes from our own sites.            [ Light / Dark ] │
 │ ┌ WHAT IS BEING RANKED ───────────────────────────────────────────────────────────────┐  │
 │ │ Estate: Demo estate (GENERATED) ▾   County: All ▾   Emergency level: Any ▾           │  │
 │ │ Demand lens: All inpatient ▾        Travel: Straight line (labelled) ▾   [ Export ]  │  │
@@ -701,7 +701,7 @@ keys only.
   "version": "1",
   "theme": { /* §2.3 */ },
   "splash": {
-    "title": "The Capital Slate",
+    "title": "Hospital Network Planning",
     "body": "Candidate capacity additions across this group's estate, ranked. Each card separates what a candidate wins from competitors from what it takes from your own sites, and flags how much of it sits in capacity the 2030 seismic deadline removes. A planning screen — not a certification, and not a business case of record.",
     "dismissible": true, "once": true
   },
@@ -711,7 +711,7 @@ keys only.
     "header": { "kind": "row", "gap": 16, "responsive": { "small": { "kind": "column" } }, "children": [
       { "kind": "column", "children": [
         { "kind": "widget", "widget": { "id": "title", "type": "text",
-            "props": { "content": "The Capital Slate", "as": "h3" } } },
+            "props": { "content": "Hospital Network Planning", "as": "h3" } } },
         { "kind": "widget", "widget": { "id": "purpose", "type": "text",
             "props": { "content": "Where the next unit of capacity returns most — and what it takes from our own sites.", "as": "p" } } }
       ]},
@@ -774,9 +774,11 @@ keys only.
         { "kind": "section", "mode": "fixed", "children": [
           { "kind": "widget", "widget": { "id": "map", "type": "map",
               "props": { "config": { "$ref": "layers.json" },
-                         "controls": { "navigation": true, "layerList": true, "basemapSwitcher": true,
-                                       "legend": true, "scale": true, "cluster": true,
-                                       "position": "top-right" } } } },
+                         "mapControls": {
+                           "scale": true,
+                           "basemap": {
+                             "recommendedExtras": ["opentopomap", "vt-colorful-dark"],
+                             "theme": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" } } } } } },
           { "kind": "widget", "widget": { "id": "acts", "type": "data-actions",
               "props": { "hideWhenEmpty": true } } },
           { "kind": "window", "id": "tray", "title": "Pinned for comparison",
@@ -808,9 +810,17 @@ keys only.
 
 **Three notes a builder needs.**
 
-- `map.props.controls` gives the house chrome: one 32 px cluster top-right (zoom in · zoom out · fit ·
-  layers · basemap · legend), drawers opening beside it one at a time, the interactive legend bottom-left
-  **filtering rather than fading**, and the coordinate/zoom/CRS readout bottom-right. **Do not author
+- Every map carries the **standard map controls** (`@strata/map-controls`, configured by
+  `map.props.mapControls`): one fixed 32 px cluster top-right — zoom in · zoom out · home | layers ·
+  basemap · legend · full screen — with the Layers / Basemap drawer opening beside it, one at a time,
+  **resizable** by its edge grip (pointer and `←`/`→`, `Shift` for a bigger step, `Home`/`End`); the
+  app opens it at 272 px within a 210–460 px range (`drawer: { width, minWidth, maxWidth }`). No tools
+  are enabled. `Esc` unwinds one layer per press: an open **popup** first, then the open **drawer**,
+  then the app's own steps (isolate → hidden classes → selection → pins → scope). Stacking
+  (`@strata/map-controls` 1.0.3): drawer 40 < map popup 42 < cluster 43 < the app's status line (50) and
+  splash (60). Both halves of the theme pair appear under Recommended without being listed as extras. Beside the chrome:
+  the interactive legend bottom-left **filtering rather than fading**, and the coordinate/zoom/CRS
+  readout bottom-right. **Do not author
   `legend.props.layers`** — with the prop omitted the legend reads the store's layers live, so hiding
   `spc1` in the drawer drops it from the legend in the same frame.
 - Every panel and the splitter are **resizable by default**. `sizes` is where the rail *opens*;
@@ -859,7 +869,7 @@ projector in a board room. Both modes are first class and both are measured belo
     "--strata-motion-fast":  "120ms"
   },
   "overrides": { "kpi": { "--strata-mono": "ui-monospace, 'SF Mono', monospace" } },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" }
 }
 ```
 
@@ -870,7 +880,11 @@ The light preset swaps six tokens and nothing else: `--strata-app-bg` `#ffffff` 
 
 **The `theme-switch` carries `initial:"dark"` to match `theme.mode`**, so the two agree at load and the
 authored basemap is never silently discarded on first paint. `basemap.follow` pins the pair explicitly:
-CARTO Dark Matter in dark, CARTO Positron in light — both keyless, OSM-derived, on-prem-cacheable.
+the catalog's **faint-shading pair** — `vt-gray-dark` in dark, `vt-gray` in light (VersaTiles gray GL
+styles; keyless, OSM-derived, `commercial-ok`, one host for style, tiles, glyphs and sprite,
+on-prem-cacheable through the catalog's `setUrlRewrite` hook). The demand layer is a 40/255 choropleth,
+and on OpenStreetMap's busy green ground it disappears; on the quiet gray it reads (compared by
+screenshot in both modes, 2026-10-13). OpenStreetMap stays in the gallery as an explicit pick.
 
 #### The measurement, not an impression
 
@@ -894,7 +908,7 @@ Meaningful non-text (WCAG 1.4.11, needs **3.0:1**):
 | focus ring / selection halo (`primary` on panel) | **6.94** | **6.24** |
 | `border-strong` on panel | **3.79** | **3.58** |
 | `border-strong` on app bg | **4.17** | **3.84** |
-| halo on the basemap it sits over | **7.70** (Dark Matter `#0e1116`) | **6.42** (Positron `#fafafa`) |
+| halo on the basemap it sits over | **6.08** (`vt-gray-dark` `#272727`) | **6.15** (`vt-gray` `#f5f5f5`; **4.17** on its darkest fill `#cccccc`) |
 
 `--strata-border` (`1.4–1.6:1`) is **decorative only** — card hairlines and grid rules. Anything that
 carries meaning (a selected card's edge, a pinned card's edge, a focus ring, the tray's frame) uses
@@ -1090,12 +1104,12 @@ Every major capability: where this design uses it, or the one-line reason it is 
 | Capability | Used here / deliberately not |
 |---|---|
 | `map` (StrataMap) | **Used** — the ranked map, 68 % of the body, boxed inside a `section mode:"fixed"` |
-| `map.controls` house chrome | **Used** — one 32 px cluster top-right; zoom · fit · layers · basemap · legend; MapLibre's own zoom suppressed |
+| `map.mapControls` — the standard map controls | **Used** — one fixed 32 px cluster top-right; zoom in · zoom out · home \| layers · basemap · legend · full screen; resizable drawers; no tools; MapLibre's own zoom suppressed |
 | `legend` (interactive) | **Used** — filters via `definitionExpression`, isolates on shift-click, `Esc` clears, counts keep `n of N` (C12) |
 | `layer-panel` | **Not used** — the map-controls drawer already gives visibility and reordering; a second layer surface in a 32 % rail would evict the rank |
 | `basemap` (widget) | **Not used as a widget** — reached through the map-controls drawer, which is the house default and ticks the basemap actually in force |
 | `measure` · `draw` | **Not used** — this app measures capacity, not geometry. A sketch tool implies a catchment the reader draws, and this app's catchment is computed under a stated rule |
-| `status-bar` | **Used** — the coordinate/zoom/CRS readout bottom-right (via `controls.scale` + the house chrome) |
+| `status-bar` | **Used** — the coordinate/zoom/CRS readout bottom-right (via `mapControls.scale` + the standard map controls) |
 | `bookmarks` | **Not used** — the reading a committee returns to is a *scope*, and C10 already round-trips it in the URL |
 | `near-me` · `add-data` · `elevation` | **Not used** — no proximity search (that shape belongs to a different product), no ad-hoc layer loading in a committee-facing surface, no terrain question |
 | `table` | **Used as the named fallback** for `rank-rail` (§2.6), and reachable from `data-actions` for a CSV of the slate. **Never the protagonist** — a table-first console reads as case management on people, which this category must not invite |
@@ -1144,7 +1158,7 @@ Every major capability: where this design uses it, or the one-line reason it is 
 | Atlas / feature report | **Not used** — a per-feature report page is a facility dossier, which is another product's protagonist |
 | Arcade (`valueExpression`) | **Used, minimally** — one expression in the `candidates` renderer to band ranks above 9 into a single "10+" class, so the numeral symbology stays legible. No business logic lives in Arcade |
 | Structured theme (roles · type scale · motion · states) | **Used** — §2.3, one `primary`, five semantic roles, tokens rather than magic numbers |
-| Theme → basemap follow | **Used** — `basemap.follow` pinned to CARTO Dark Matter / Positron; `theme-switch.initial` matches `theme.mode` |
+| Theme → basemap follow | **Used** — `basemap.follow` pinned to the faint-shading pair `vt-gray` / `vt-gray-dark`; `theme-switch.initial` matches `theme.mode` |
 | Writes (`updateRecord`, edit panel, attachments) | **Not used, and cannot be** — this app is read-only analytics. No write path, no per-feature edit, no queue, no case-management surface. It runs identically on Strata Serve and on ArcGIS **because it never writes to either** |
 
 ---
@@ -1889,8 +1903,9 @@ reviewer can tell a generated figure from a measured one without reading the cod
 
 ### Step 4 — the map spec (`layers.json`)
 
-Six operational layers, all `spatialReference: {wkid: 4326}`, basemap **CARTO Dark Matter** paired to
-**CARTO Positron** (§2.3), `templateUrl` in ESRI tokens `{level}/{col}/{row}`.
+Six operational layers, all `spatialReference: {wkid: 4326}`, basemap the catalog's **`vt-gray`**
+paired to **`vt-gray-dark`** (§2.3), authored as an ESRI `VectorTileLayer` whose `styleUrl` is the
+catalog entry's own style (`https://tiles.versatiles.org/assets/styles/gray/style.json`).
 
 | `id` | source | `drawingInfo` | `popupInfo` |
 |---|---|---|---|
@@ -1983,7 +1998,7 @@ they are recorded as such rather than being allowed to fail the build silently.
 | R5 | Exactly one population is selected at a time |
 | R6 | `responsive.small` collapses the `splitter` and every header row; at 390 px the rail is the page and the KPI block is still present |
 | R7 | The splitter and every panel resize **from the pointer and from the keyboard** (`←`/`→`, `Shift` for a bigger step), within `minSizes` |
-| R8 | One control cluster on the map, MapLibre's own zoom suppressed, one drawer at a time, and the basemap drawer ticks the basemap **actually in force** |
+| R8 | One control cluster on the map (the standard seven, in the fixed order), MapLibre's own zoom suppressed, one drawer at a time, **resizable** within its range, the basemap drawer ticking the basemap **actually in force**, and `Esc` closing a popup before a drawer before the app's own steps |
 | R9 | The legend **filters** (writes a `definitionExpression`) rather than fades, isolates on shift-click, clears on `Esc`, and keeps `n of N` |
 | R10 | `theme-switch.initial` equals `theme.mode`, and flipping the theme swaps the basemap to its pinned pair **without** entering the undo history or the saved spec |
 | R11 | **Contrast, measured in code, not eyeballed:** every informational token pair in §2.3 computes ≥ 4.5:1 in **both** modes, and every meaningful non-text pair ≥ 3.0:1. The test recomputes the ratios from the theme file, so a token edit cannot quietly break it |
@@ -2003,7 +2018,7 @@ opened on the one view where its argument was invisible with every non-visual te
 4. Change the sort to *2030-held share* → **the rail reorders and the map renumbers.** Screenshot both.
 5. Pin two → the tray opens, the combined-transfer figure appears.
 6. Scope to one county → the map re-queries, the rail renumbers, the URL gains its `where`.
-7. Flip to light → the basemap swaps to Positron and every measured contrast still holds.
+7. Flip to light → the basemap swaps to `vt-gray` and every measured contrast still holds.
 8. Export → open the PDF and read the rule chip, the vintages, the generated declaration and the limits.
 9. Console clean, zero failed requests, **and zero outbound requests to a source host** (everything from
    the cache).
@@ -2131,3 +2146,22 @@ guideline (`strata/docs/guide/app-design.md`: the four silhouette families, the 
 the house defaults and the ship checklist), the recipe contract (`recipes/README.md`), the data
 verification method (`strata/docs/how-to/find-and-verify-data.md` §2, the seven-step probe), and the
 traps catalogue (`strata/docs/troubleshooting.md`, which §7 adds to).
+
+
+> **Basemap set — superseded again 2026-10-13.** The basemaps are the `@strata/map-controls` catalog
+> (vendored, 1.0.2; 1.0.3 since the same day): the theme pair is the faint-shading pair `vt-gray` / `vt-gray-dark`, and
+> OpenFreeMap is removed — the catalog deny-lists it. Retired ids (`ofm-*`, `versatiles-*`) resolve
+> through the catalog's aliases. The note below is kept as history.
+>
+> **Basemap set — superseded 2026-09-01.** Every reference above to a CARTO raster basemap has been
+> rewritten to the keyless **OpenFreeMap** vector pair. CARTO's raster CDN is no longer keyless: it
+> answers HTTP 200 with real map content and composites *"API KEY REQUIRED · carto.com/basemaps/apikey"*
+> across every tile, so a guard checking status code, host or the absence of a `key=` parameter passes
+> while the map is visibly branded. `tile.openstreetmap.org` fails the same way with a fixed
+> *"418 · Access blocked"* image. Only a screenshot caught either. The pair is now
+> `tiles.openfreemap.org/styles/{positron,dark}` — keyless end to end, style JSON, vector tiles,
+> glyphs and sprite alike — with Versatiles Eclipse, OpenFreeMap Liberty and OpenTopoMap offered
+> alongside. A vector basemap is authored as a genuine ESRI `VectorTileLayer` with a `styleUrl`;
+> only the raster entry keeps `templateUrl` and its `{level}/{col}/{row}` tokens. The suites assert
+> **behaviour**, not the URL: two different tiles must differ in bytes, and a style must parse with
+> every host it delegates to keyless too. See `strata/docs/troubleshooting.md` §5.

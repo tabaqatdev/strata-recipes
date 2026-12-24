@@ -1035,8 +1035,10 @@ user can watch the document grow.
 
           { "kind": "widget", "widget": { "id": "map", "type": "map",
               "props": { "config": { "$ref": "layers.json" },
-                         "controls": { "navigation": true, "layerList": true, "basemapSwitcher": true,
-                                       "scale": true, "measure": true, "sketch": true, "legend": false } } } },
+                         /* the standard map controls: the fixed cluster, resizable drawers, Esc = popup →
+                            panels → app. No tools — the shipped app enables none. */
+                         "mapControls": { "scale": true,
+                                          "basemap": { "theme": { "light": "vt-gray", "dark": "vt-gray-dark" } } } } } },
 
           { "kind": "panel", "dock": "right", "title": "Tray", "width": 340, "minWidth": 280, "maxWidth": 520,
             "children": [
@@ -1262,7 +1264,7 @@ both.
     "--strata-muted": "#475467"   // WITHDRAWN / departed the register — and nothing else in this app
   },
   "overrides": { "kpi": { "--strata-mono": "ui-monospace, 'SF Mono', monospace" } },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" }
 }
 ```
 
@@ -1472,7 +1474,7 @@ this app's own servers truncates at 1,000 rows with **no signal in the response 
 | **`legend`** (interactive, store-read) | In the scope rail, `layers` **omitted** so it reads the store live; a class click filters by **status**, and it carries **all three** designation states as rows even when one has no features in the current read — an absent row would read as an absent state (§2.1) |
 | **Threshold / cutoff rendering** | **Used as fixed ticks, and the alternative is barred.** The programme marks 14 / 18 / 21 are drawn on a **discrete record axis** with their authority and their `verified:false` printed beside them. **No draggable rule, no cumulative distribution, no population-beyond-X figure** — §1.1 reserves that device, and §1.5 created the temptation by putting real money-rationing thresholds into this app |
 | **Comparison publication as a device** | **Used, and load-bearing rather than decorative.** A second, dated publication of the same register is bound off-by-default purely so the engine can compute the third designation state as a set difference. This is the only mechanism by which a withdrawn designation is observable at all (**T21**, **T22**) |
-| **`layer-panel`**, **`basemap`** | As the house map-chrome cluster (`controls.layerList` / `basemapSwitcher`) — one 32 px cluster, one drawer, keyless OSM/CARTO only |
+| **`layer-panel`**, **`basemap`** | As the standard map-controls cluster (`mapControls`) — one fixed cluster, one drawer at a time, **resizable** by its edge grip (drag or arrow keys, 260–520 px); `Esc` closes an open popup first, then the drawer, then the app's own steps; keyless OSM-derived only, the faint-shading pair `vt-gray` / `vt-gray-dark` so the status hatches read on a quiet ground |
 | **`measure`**, **`draw`** | On the map. `draw` is the template's sketch tool; both revert to `identify` when closed |
 | **`status-bar`** | Coordinates / zoom / scale under the map |
 | **`bookmarks`** | Not used — the scope is an *attribute* scope, and a saved viewpoint would suggest the geography is the unit of answer. The record is |
@@ -1564,6 +1566,16 @@ marks**, and by no other route.
 
 ## 3. Data sources
 
+> **2026-10-13 re-read (data refresh).** The publisher's register moved: HRSA SDMS, warehouse record
+> **2026/10/13**, `PRIMARY_STATE_NM='California'` — primary care `/10` **237** (113 designated · 124 proposed for
+> withdrawal), dental `/2` **145** (100 · 45), mental health `/6` **156** (57 · 99) = **538 California area
+> designations, 268 proposed for withdrawal, 49.8 %** (the 2026-08-24 reading below: 215 · 138 · 141 = 494,
+> 267, 54.0 %). All 538 reconcile, zero failures. MUA/P national `returnCountOnly` **4,201** (was 4,191).
+> Designated population per discipline (not additive): 8,485,899 · 3,868,830 · 12,095,268. Read twice — the
+> live suite and an independent probe through the app's own pager agree. The figures dated 2026-08-24
+> elsewhere in this recipe are kept as the build's record; the app reads the register live, so it shows the
+> current figures, and its suites now pin the 2026-10-13 reading.
+
 **Everything EPSG:4326, keyless, browser-direct, read-only.** The lanes below are what §4 verified on
 **2026-08-24**; where §4 disagreed with the assumption in §0.2, §4 won and the lane was rebound.
 
@@ -1639,7 +1651,7 @@ Management System (SDMS): MPP  August 2026"*). Every band table quoted in §4 cm
 attribution block ships as authored text:
 
 > US Health Resources and Services Administration (HRSA), Bureau of Health Workforce, Division of Policy
-> and Shortage Designation · California Department of Finance · OpenStreetMap contributors and CARTO —
+> and Shortage Designation · California Department of Finance · OpenStreetMap contributors · ESA WorldCover 2021 · VersaTiles —
 > each with "no warranty; screening use only."
 
 **Sovereignty — the whole app runs behind a customer perimeter.** Every lane is keyless, CORS-open and
@@ -2496,7 +2508,7 @@ the three widgets land.
 A. /new-app — a "Shortage-Area Explorer" app on the select-export silhouette (§2.1): two fixed pages
    (scope / register), structured LIGHT theme per §2.2 (primary #1d4ed8, secondary #6b21a8 for THE
    REMAINDER, success #15803d, warning #a04a00, danger #b42318, info #0e6b8a; kpi override for tabular
-   numerals; basemap.follow with carto-positron / carto-dark-gl), app-shell header (title + the purpose
+   numerals; basemap.follow with vt-gray / vt-gray-dark), app-shell header (title + the purpose
    sentence + the publication provenance chip + page-nav + theme-switch with initial:"light" matching
    theme.mode), footer carrying the "geographic screen — not a designation, not a certification, not an
    eligibility finding" line on every screen, and a splash (once:true) that teaches the remainder idea in
@@ -2746,12 +2758,12 @@ index for the MUA family, and three criteria nobody can ever recover.
 - California Department of Finance county boundaries, via the state geoportal —
   `https://services.gis.ca.gov/arcgis/rest/services/Boundaries/CA_Counties/MapServer/0`.
 - CDC/ATSDR Social Vulnerability Index 2022 — probed (§4 cmd 12) and **deliberately not bound**.
-- Basemaps: keyless OpenStreetMap-derived CARTO tiles (Positron light / Dark Matter dark).
+- Basemaps: keyless OpenStreetMap-derived vector styles from the `@strata/map-controls` catalog (VersaTiles OSM Gray light / OSM Gray Dark dark).
 
 **Attribution, authored from the agency because `copyrightText` is empty on every bound layer (§4 cmd 11)**
 
 > US Health Resources and Services Administration (HRSA), Bureau of Health Workforce, Division of Policy
-> and Shortage Designation · California Department of Finance · OpenStreetMap contributors and CARTO —
+> and Shortage Designation · California Department of Finance · OpenStreetMap contributors · ESA WorldCover 2021 · VersaTiles —
 > each with "no warranty; screening use only."
 
 **Reference used while building** — `recipes/COMPONENT-MANIFEST.md` (§2 layout nodes, §3 the widget
@@ -2759,3 +2771,27 @@ registry, §4 the connections matrix, §6 the structured theme, §10 the freesty
 `recipes/README.md` ("Recipe anatomy — the contract") · `strata/docs/guide/app-design.md` ·
 `strata/docs/how-to/find-and-verify-data.md` §2 (the seven-step probe) ·
 `strata/docs/troubleshooting.md` · `.private/data_sources/data_sources_national.md`.
+
+
+> **Basemap set — superseded 2026-09-01.** Every reference above to a CARTO raster basemap has been
+> rewritten to the keyless **OpenFreeMap** vector pair. CARTO's raster CDN is no longer keyless: it
+> answers HTTP 200 with real map content and composites *"API KEY REQUIRED · carto.com/basemaps/apikey"*
+> across every tile, so a guard checking status code, host or the absence of a `key=` parameter passes
+> while the map is visibly branded. `tile.openstreetmap.org` fails the same way with a fixed
+> *"418 · Access blocked"* image. Only a screenshot caught either. The pair is now
+> `tiles.openfreemap.org/styles/{positron,dark}` — keyless end to end, style JSON, vector tiles,
+> glyphs and sprite alike — with Versatiles Eclipse, OpenFreeMap Liberty and OpenTopoMap offered
+> alongside. A vector basemap is authored as a genuine ESRI `VectorTileLayer` with a `styleUrl`;
+> only the raster entry keeps `templateUrl` and its `{level}/{col}/{row}` tokens. The suites assert
+> **behaviour**, not the URL: two different tiles must differ in bytes, and a style must parse with
+> every host it delegates to keyless too. See `strata/docs/troubleshooting.md` §5.
+
+> **Basemap set and map controls — superseded 2026-10-13.** OpenFreeMap is removed from the catalog (and
+> deny-listed); the pair above is now the catalog's faint-shading pair `vt-gray` / `vt-gray-dark`
+> (VersaTiles GL — style, tiles, glyphs and sprite on `tiles.versatiles.org`, `commercial-ok`). The map
+> widget's legacy `controls` flags are now `mapControls`: the standard cluster, one resizable drawer at a
+> time (edge grip, drag or arrow keys, 260–520 px), and Esc closes one layer per press — an open popup first,
+> then the drawer, then the app's own steps (map-controls 1.0.3 stacking: drawer 40 < popup 42 < cluster 43;
+> the status line at 50). The legacy block asked for `measure` and `sketch`; the shipped app has never
+> enabled a tool, so `mapControls` names none. It keeps `scale: true`; the shipped app has never rendered a
+> scale bar.

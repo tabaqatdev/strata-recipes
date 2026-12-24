@@ -696,8 +696,7 @@ compute; the fallback is two `kpi`s side by side, which is correct and makes the
 
         { "kind": "widget", "widget": { "id": "map", "type": "map",
             "props": { "config": { "$ref": "layers.json" },
-              "controls": { "navigation": true, "layerList": true, "basemapSwitcher": true,
-                            "legend": true, "scale": true, "position": "top-right" } },
+              "mapControls": { "scale": true } },
             "style": { "position": "absolute", "inset": 0 } } },
 
         { "kind": "panel", "id": "pnl-manifest", "dock": "left", "title": "Manifest - the week's stops",
@@ -853,7 +852,7 @@ caption. §5.C recomputes them from the generated calendar rather than hardcodin
     "--strata-space-3":     "12px",
     "--strata-motion-base": "140ms"
   },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "osm", "dark": "osm-dark" }
 }
 ```
 
@@ -896,6 +895,10 @@ against each basemap ground, and against the mode's halo:
 | cross-ship exposed | `#c455b8` | 4.54:1 | **5.13:1** | 3.51:1 | **4.72:1** |
 | generated (any lane) | `#2aa7bd` | 6.25:1 | **7.08:1** | 2.55:1 | **6.50:1** |
 | zone unstated | `#8b93a1` | 5.76:1 | **6.53:1** | 2.76:1 | **6.00:1** |
+
+*(2026-10-13: the shipped basemap pair is now `osm` / `osm-dark`; the ground columns above were measured
+against the earlier CARTO grounds. The fill/halo columns — the contrast the app relies on — do not depend
+on the basemap.)*
 
 The halo is a separator *against the symbol*, not against the map (dark `#04070a` on `#14181c` is only
 1.13:1), which is why the fill/halo column is the one that carries the reading and why light mode inverts to
@@ -962,8 +965,8 @@ defensible, and all five are visible on screen.
 | `text` | Title, tariff notice, the distance-basis caption, the unpublished-split caption, the rate card body, the manifest note, the footer. This app has more printed prose than a dashboard because every number here needs a provenance sentence beside it. |
 | `button` | `[Export run sheet]` and `[Commit plan]`. |
 | `card` | The cost card, the rate card and the curve card — this silhouette floats cards **over** a full-bleed map, so a bordered container is structural rather than decorative (the opposite of a boxed-map dashboard, where it would be noise). |
-| `legend` | On via `map.controls.legend`; interactive, and the place the cash-state and `zone unstated` vocabulary is named in words. |
-| `basemap` / `layer-panel` | Via `map.controls.basemapSwitcher` / `layerList` in the house cluster, positioned `top-right` so it clears the floating cards. Keyless OSM-derived library only (B4). |
+| `legend` | The standard cluster's Legend button (`G`); interactive, and the place the cash-state and `zone unstated` vocabulary is named in words. |
+| `basemap` / `layer-panel` | The Layers and Basemap drawers of the standard map-controls cluster — always on, fixed top-right (zoom in · zoom out · home | layers · basemap · legend · full screen), configured by `mapControls` (no optional tools). The drawers are **resizable** (the library grip, 260–520 px, by drag or arrow key; the dragged width is session state). `Esc` closes a popup first (the record's popup and the *About the data* card), then an open drawer, then the app's own steps (legend filter → selection → time bar). Keyless catalog only (B4): the theme pair is `osm` / `osm-dark`. |
 | `date-filter` | **Held as the named fallback** for `replenishment-bar` (§2.6). It gives the window and loses the motion, and motion is this template's signature — so it ships only if the app-local registry entry is refused. |
 | `status-bar` | **Not used** — coordinates and scale are desk-analyst furniture; the only status this reader wants is the as-of stamp and the tariff version, both in the header. |
 | `list` / `gallery` | **Not used** — `renderItem` is a function a JSON `AppLayout` cannot carry; the manifest is a source-bound `table` instead (§2.1b). |
@@ -1083,6 +1086,15 @@ security-sensitive. A generated number is never added to a measured one (B7).
 | `cash_zones` | **MEASURED.** The published **San Diego cash sub-zone** — the one cost object in this app that is genuinely geographic | U.S. Census Bureau (TIGERweb) | `https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/93` | `GEOID CBSA BASENAME NAME LSADC AREALAND AREAWATER CENTLAT CENTLON` | *Metropolitan Statistical Areas; January 1, 2025 vintage* | **T5** `objectIdFieldName` is `null` in the layer JSON and `OBJECTID` from a query — read the ids, bind read-only · **T6** the extent is `wkid 102100`, so never measure on this layer; all distance is geodesic on 4326 · **T7** `HU100`/`POP100` are `null` — the layer carries no population · **T8** the policy names the **2000-vintage** MSA definition while the service serves the **2025** one; they coincide for San Diego and **do not** for other sub-zones |
 | `cash_zones` (unstated) | **MEASURED ABSENCE.** The rest of California, rendered `zone unstated` | — | — | derived: `CASH_ZONE` | — | **T9** the **Los Angeles / San Francisco zone split is not published**. 4,958 of 5,384 offices fall in that silence. A nearest-office proxy would sort them 2,743 / 2,215 and the app **must not use it** (B10) |
 | `fedrates` | **MEASURED, non-spatial.** The published rate card — the only rates in this app that are not generated | Federal Reserve Banks (FRBservices) | `https://www.frbservices.org/resources/fees/cash-2026` · `https://www.frbservices.org/resources/financial-services/cash/currency-recirculation-policy/` · `…/faq/recirculation-policy.html` · `…/faq/coin-currency.html` | cross-shipping **$8.00/bundle** (codes 63031/63032/63035) · de minimis **875 bundles/quarter/zone** · **$10s and $20s only** · UCAP **$35**/access · **bundle = 1,000 notes = 2.20 lb** | **Effective 1 January 2026**; recirculation fees not reflected until **April 2026** billing statements | **T10** the fee schedule is itself **geographically differentiated** — a second billing-code set (63033/63034/63036) exists for **Phoenix** · **T11** the published sub-zone table carries a state error (a sub-zone listed as *Las Vegas, **NM*** with a Los Angeles processing office and a 1.95 m population) — transcribe the table, do not repair it silently |
+
+> **Data refresh, 2026-10-13.** The figures above are the research probe's. The shipped app was refreshed by
+> re-running `build/fetch-data.mjs` against the same two URLs: FDIC index **`locations_20261009090008`**
+> (created 2026-10-09): **5,539** CA offices, **5,371** cash points (`SERVTYPE` 11/12), **425** in the San Diego
+> sub-zone and **4,946** zone unstated. TIGERweb MSA 41740 has the **same geometry** but now describes itself as
+> *Metropolitan Statistical Areas; January 1, **2026** vintage* (six reads out of six). The §4.5 detour factor was
+> re-measured on the refreshed sample at **×1.273** over 24 legs (763.18 km straight, 971.69 km driven, per
+> leg 1.10–1.71, 13.49 h free-flow). §4.6's forgone reorder reproduced exactly (**42.8 %**). Full table:
+> `app/README.md`, the 2026-10-13 data-refresh note.
 
 ### 3.2 The generated lane
 
@@ -1592,7 +1604,7 @@ F. LAYERS.JSON — genuine ESRI JSON only, EPSG:4326.
    zone) and, below a rule, a GENERATED block (days of cash, load, dwell, as-of). Stop -> sequence, load,
    bags, straight-line km and DIST_BASIS. Zone -> the published name, GEOID, the vintage, and for the
    unstated class the sentence explaining why it is unstated.
-   baseMap: CARTO Dark Matter with the ESRI {level}/{col}/{row} tokens; Positron as the light pair.
+   baseMap: OpenStreetMap Dark (catalog id osm-dark, the ESRI {level}/{col}/{row} tokens); osm as the light pair.
 
 G. THE PAGE — build 2.1b verbatim: the full-bleed map, the docked manifest panel, the cost card, the rate
    card, the exemption gauge, the cash curve, and the dominant bottom bar. Register replenishment-bar and

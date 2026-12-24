@@ -598,9 +598,14 @@ the `theme-switch` `initial` matches `theme.mode` so the two agree at load.
     "--strata-border":   "#D7DCE3", "--strata-border-strong": "#7C8796",
     "--strata-radius-md": "4px",    "--strata-motion-base": "120ms"
   },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" }
 }
 ```
+
+The pair is the catalog's **faint-shading pair** — VersaTiles OSM Gray / OSM Gray Dark, keyless and
+`commercial-ok`, paired with each other. This map is a calm grey field, three hatch textures and thin
+outlines; the busy OpenStreetMap standard ground (`osm` / `osm-dark`) shows its terrain tints through
+all of them, and the quiet grey ground does not.
 
 **Dark mode** swaps `app-bg` `#0F1216` · `panel-bg` `#181D24` · `fg` `#E9EDF2` · `muted` `#9BA7B6` ·
 `border` `#2B333E` · `border-strong` `#646F7E` · `primary` `#7CBCF0` · `danger` `#F09A87` ·
@@ -652,7 +657,7 @@ and the 6,015 that did not are a calm grey field you can still see through.
 | Capability | Used here / deliberately not used |
 |---|---|
 | **i18n / bilingual** | **Deliberately not used: English-only product decision.** One language, LTR throughout, no `lang-switch`, no locale table, no bilingual field aliases or popup labels. Every label, alias, KPI caption, chip, export header and PDF string is English |
-| `map` (StrataMap) | **Used** — the left two-thirds, store-driven, `controls: {navigation, legend, scale}` |
+| `map` (StrataMap) | **Used** — the left two-thirds, store-driven, with the standard map controls (zoom in · zoom out · fit \| layers · basemap · legend · full screen; resizable Layers / Basemap drawer). `mapControls: { scale: true }` — no tools |
 | `chart` (histogram) | **Used** — chart 1, the residual distribution, brushable. The signature loop starts here |
 | `chart` (scatter) | **Used** — chart 2, observed versus expected, brushable |
 | `carto` (category widget) | **Used** — chart 3, conditions decile 1..10 with the five states stacked; emits `categorySelect` |
@@ -670,8 +675,8 @@ and the 6,015 that did not are a calm grey field you can still see through.
 | `panel` / `window` | **Used** — the table opens in a `window`; the method drawer is a right-docked `panel` |
 | `flow-row` | **Used** — the chip row wraps |
 | **NEW WIDGET `filter-chips`** | **Used** — §2.9, with a named fallback. The template's chip row has no registry widget |
-| `layer-panel` | **Not used** — the app has one operational layer plus two comparators; a layer manager on a four-layer analytical app is chrome, and the legend already toggles state classes |
-| `basemap` widget | **Not used** — the basemap follows the theme (§6c) and an explicit picker would let a user override it for no analytical gain |
+| `layer-panel` | **Not used** as a docked panel — the app has one operational layer plus two comparators, and the legend already toggles state classes. The standard cluster's Layers drawer (eye, inline legend, Layer information, transparency, order) is the layer list |
+| `basemap` widget | **Not used** as a docked widget — the basemap follows the theme (§6c). The standard cluster's Basemap drawer is always present (Recommended + More, Follow the theme); an explicit pick outranks the theme until Follow is chosen again |
 | `search` / `geocode` | **Not used** — the unit of answer is a tract, not an address; an address box invites "is *my* house affected", which is a per-person reading this app must refuse |
 | `near-me` | **Not used** — same reason, plus it implies a proximity question and **§1.m bars any travel axis** |
 | `directions` / routing / isochrones | **Not used** — **§1.m: no travel axis anywhere**, not as an axis, a filter primitive or a headline. No routing engine is named because none is needed |
@@ -699,7 +704,7 @@ and the 6,015 that did not are a calm grey field you can still see through.
 | `dataSource.fromWidget` (output registry) | **Used** — `filter` publishes its result rows; `table` and the KPI consume them |
 | arcade | **Not used** — every derived value is computed once at build time and published as a real field, so it can be asserted in a test. An expression evaluated at draw time cannot be |
 | theme roles / type scale / motion / states | **Used** — full structured `ThemeSpec` (§2.5), both modes, measured |
-| basemap-follows-theme | **Used** — `{follow: true, light: "carto-positron", dark: "carto-dark-gl"}`, both keyless OSM-derived |
+| basemap-follows-theme | **Used** — `{follow: true, light: "vt-gray", dark: "vt-gray-dark"}`, the catalog's keyless faint-shading pair (§2.5) |
 | cluster / heatmap symbology | **Not used** — the features are polygons; clustering is a point device |
 | `askEnabled` / conversational AI | **Not used** — off in this release by house rule, and a natural-language layer over a screening residual is exactly where a causal claim would get manufactured |
 
@@ -741,8 +746,7 @@ and the 6,015 that did not are a calm grey field you can still see through.
         { "kind": "column", "gap": 0, "children": [
           { "kind": "widget", "widget": { "id": "the-map", "type": "map",
               "props": { "config": { "$ref": "layers.json" },
-                         "controls": { "navigation": true, "legend": true, "scale": true,
-                                       "layerList": false, "basemapSwitcher": false } } } },
+                         "mapControls": { "scale": true } } } },
           { "kind": "widget", "widget": { "id": "state-legend", "type": "legend",
               "props": { "title": "Tract state", "interactive": true, "visibleOnly": true } } }
         ]},
@@ -838,6 +842,16 @@ Two containers hold the modal surfaces, declared as siblings of `root` children 
         { "name": "ces4_decile", "label": "Conditions decile", "type": "number" } ] } } }
 ]}
 ```
+
+**The map chrome is the standard map controls** (`@strata/map-controls`): the fixed cluster top-right —
+zoom in · zoom out · fit California | layers · basemap · legend · full screen — never reordered or
+removed. The Layers / Basemap drawer opens beside it and is **resizable** (an edge grip, drag or arrow
+keys, 260–520 px; the dragged width is session state). Keys: `L` layers · `B` basemap · `G` legend ·
+`F` fit. **`Esc` closes one thing per press, in this order: an open popup first (the adopted tract's
+popup — closing it releases the tract), then an open drawer, then the app's own chain** (splash →
+method drawer → table window → selection → isolate → hidden classes → residual brush → expected brush →
+the rest of the scope). Stacking follows `@strata/map-controls` 1.0.3: drawer 40 < map popup 42 < cluster 43,
+and the app's table window, method drawer and status line at 50 (the splash at 60) — no `--smc-z` override.
 
 ### 2.8 Connections — the interactivity table
 
@@ -973,7 +987,7 @@ service roots and cannot be read from the wire:
 > (USALEEP) · California Office of Environmental Health Hazard Assessment and California Environmental
 > Protection Agency (CalEnviroScreen 4.0; SB 535 Disadvantaged Communities) · CAL FIRE · California
 > Department of Health Care Access and Information (HCAI) · U.S. Census Bureau (TIGER) · OpenStreetMap
-> contributors and CARTO (basemaps) — **no warranty; screening use only.**
+> contributors and VersaTiles (basemaps) — **no warranty; screening use only.**
 
 Two of the sources above publish an attribution string on the wire and it is used verbatim where they
 appear: CDC PLACES-family services carry the CDC/NCHS line, and `CES5_Draft` carries `"OEHHA"`.
@@ -1707,7 +1721,7 @@ Two supported deployments, and the recipe ships the second by default:
     1. tracts-2010-residual  (the derived layer; the only one carrying drawingInfo and popupInfo)
     2. dac-ces4              (SB 535 designation, live, UNFILLED reference outline only)
     3. ces4-live             (CalEnviroScreen 4.0, live, OFF by default — the context lane)
-  baseMap: OSM-derived, keyless; the theme swaps it (carto-positron / carto-dark-gl)
+  baseMap: VectorTileLayer + styleUrl, keyless; the theme swaps it (vt-gray / vt-gray-dark)
   spatialReference: 4326
   initialState.viewpoint: California
 ```
@@ -1912,7 +1926,7 @@ rule it already carries were all exercised and all held.
 - **HCAI — `2010_Census_Tracts` / `tl_2019_06_tract`**,
   `services5.arcgis.com/fMBfBrOnc6OOzh7V/…/2010_Census_Tracts/FeatureServer/18` — 8,057 tract polygons,
   US Census Bureau TIGER 2019 (2010 census tract boundaries).
-- **Basemaps** — CARTO Positron / Dark Matter, OpenStreetMap contributors. Keyless, OSM-derived.
+- **Basemaps** — VersaTiles OSM Gray / OSM Gray Dark (`tiles.versatiles.org`), OpenStreetMap contributors · ESA WorldCover 2021 · style © VersaTiles. Keyless, `commercial-ok`, from the shared basemap catalog (OpenFreeMap is on its deny-list).
 
 **Probed and refused, each with its reason**
 
@@ -1952,4 +1966,24 @@ in `.private/data_sources/data_sources_ca.md` and `.private/data_sources/data_so
 > (USALEEP) · California Office of Environmental Health Hazard Assessment and California Environmental
 > Protection Agency (CalEnviroScreen 4.0; SB 535 Disadvantaged Communities) · CAL FIRE · California
 > Department of Health Care Access and Information · U.S. Census Bureau (TIGER) · OpenStreetMap
-> contributors and CARTO — **no warranty; screening use only. A geographic screen, not a determination.**
+> contributors and VersaTiles — **no warranty; screening use only. A geographic screen, not a determination.**
+
+
+> **Basemap set — superseded 2026-09-01.** Every reference above to a CARTO raster basemap has been
+> rewritten to the keyless **OpenFreeMap** vector pair. CARTO's raster CDN is no longer keyless: it
+> answers HTTP 200 with real map content and composites *"API KEY REQUIRED · carto.com/basemaps/apikey"*
+> across every tile, so a guard checking status code, host or the absence of a `key=` parameter passes
+> while the map is visibly branded. `tile.openstreetmap.org` fails the same way with a fixed
+> *"418 · Access blocked"* image. Only a screenshot caught either. The pair is now
+> `tiles.openfreemap.org/styles/{positron,dark}` — keyless end to end, style JSON, vector tiles,
+> glyphs and sprite alike — with Versatiles Eclipse, OpenFreeMap Liberty and OpenTopoMap offered
+> alongside. A vector basemap is authored as a genuine ESRI `VectorTileLayer` with a `styleUrl`;
+> only the raster entry keeps `templateUrl` and its `{level}/{col}/{row}` tokens. The suites assert
+> **behaviour**, not the URL: two different tiles must differ in bytes, and a style must parse with
+> every host it delegates to keyless too. See `strata/docs/troubleshooting.md` §5.
+
+> **Basemap set — superseded again 2026-10-13.** The OpenFreeMap pair above is retired (OpenFreeMap is on
+> the shared catalog's deny-list; `ofm-positron` / `ofm-dark` resolve by alias). The basemaps come from
+> the one keyless catalog vendored with `@strata/map-controls`, and this app follows its faint-shading
+> pair `vt-gray` / `vt-gray-dark`, chosen by side-by-side screenshots against `osm` / `osm-dark`.
+> The legacy `controls` block became `mapControls`.

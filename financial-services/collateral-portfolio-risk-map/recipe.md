@@ -435,7 +435,7 @@ else.
 | **Near-real-time by refresh, not streaming** | freshness is `refreshIntervalSeconds` / a `timer → refresh`. No transaction stream, no live feed, no "real-time" claim. Hazard layers move on a publication cycle measured in months, so this costs nothing |
 | **No per-feature write path** | read-only. No editing, no attachment writes, no propose-and-approve. Feature edits would need a writable, authenticated ESRI backend; none is named |
 | **Team-level views, not per-user row entitlements** | the perimeter and SSO are the access control. There is no "this RM sees only their customers" filter, and the design must not imply one |
-| **On-prem, behind the perimeter** | **no keyed provider and no external call the app cannot make from inside a bank's network.** Basemaps are keyless OSM/CARTO. Every hazard layer named in §3 has a bulk path recorded in §4 so it can be held inside the perimeter; anything that could only be answered by a live call out of the network is disqualified, and one such source is (§3, flood) |
+| **On-prem, behind the perimeter** | **no keyed provider and no external call the app cannot make from inside a bank's network.** Basemaps are keyless (the shared catalog; the theme pair is OSM Gray / OSM Gray Dark). Every hazard layer named in §3 has a bulk path recorded in §4 so it can be held inside the perimeter; anything that could only be answered by a live call out of the network is disqualified, and one such source is (§3, flood) |
 | **Templates ship synthetic data** | the collateral register is generated, seeded and labelled on screen with a persistent notice. Public hazard data is **never** synthesized: a lane with no source renders empty with its citation |
 
 **Four sibling devices this design must not reuse.** Five products in this family put points on hazard
@@ -630,8 +630,11 @@ map styling.
           "children": [
             { "kind": "widget", "widget": { "id": "map", "type": "map",
                 "props": { "config": { "$ref": "layers.json" },
-                  "controls": { "navigation": true, "layerList": true, "basemapSwitcher": true,
-                                "legend": true, "scale": true, "cluster": true, "position": "top-right" } } } },
+                  /* The standard map controls — zoom in · zoom out · home | layers · basemap · legend ·
+                     full screen, fixed top-right (top-left in RTL), Layers / Basemap drawers resizable
+                     (260–520 px) — are always on and never configured. `mapControls` only opts in:
+                     no tools; `scale` carried over from the legacy `controls` block. */
+                  "mapControls": { "scale": true } } } },
 
             { "kind": "panel", "dock": "float", "title": "Exposure, as published",
               "width": 340, "minWidth": 260, "maxWidth": 460,
@@ -735,10 +738,10 @@ measured**, because a reader who flips to dark must not lose a state.
     "light":     "#F4F6F8",   "dark":      "#10151B"
   },
   "fonts": { "scale": "default", "family": "Inter, system-ui, sans-serif" },
-  /* The basemap pair, PINNED — declared here rather than left to the default
-     resolver, which prefers a vector pair. See "The basemap follows the theme"
-     below for why this app pins raster. Both are keyless and OSM-derived. */
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark" },
+  /* The basemap pair, PINNED — the catalog's faint-shading pair, declared here
+     rather than left to the default (osm / osm-dark). See "The basemap follows the
+     theme" below for why. Both are keyless, commercial-ok and OSM-derived. */
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" },
   "variables": {
     "--strata-radius-md": "8px",
     "--strata-elevation-2": "0 6px 18px rgba(16,21,27,.14)",
@@ -812,21 +815,27 @@ basemap to its pair. Three rules keep that honest, and this app obeys all three:
 3. **The swap is transient.** It is a way of *looking* at the map, not a property of it, so it reaches
    neither the undo history nor any saved or exported spec.
 
-**The pinned pair, by id.** `light → carto-positron` · `dark → carto-dark` (CARTO Positron / CARTO Dark
-Matter). Both are **raster**, and both are keyless OSM-derived tiles. Raster is pinned deliberately,
-against the house preference for a vector pair: this app is print-bound — its output goes into disclosure
-packs and onto projectors — and a raster tile prints and screenshots as exactly what was on screen, with
-no GL style document to fetch and fail on a locked-down desk. The `theme-switch`'s `initial` is set to
+**The pinned pair, by id.** `light → vt-gray` · `dark → vt-gray-dark` (OSM Gray / OSM Gray Dark, the
+keyless VersaTiles GL styles the shared catalog pairs with each other, tagged `commercial-ok`). This is the
+catalog's **faint-shading pair**, chosen over the default OpenStreetMap / OpenStreetMap Dark because the
+map's content is faint: alpha-40 hazard washes under red / ochre / teal position circles. On the busy OSM
+ground the red and orange road casings read as *in a mapped hazard zone* positions and the landuse colours
+swallow the washes; on the gray ground both read. A GL style document that never arrives trips the map
+controls' GL fallback (`@strata/map-controls` 1.0.3: onto the raster `osm` / `osm-dark` pair, the app's measured 20 s
+deadline, the swap reported in the notice bar), so a locked-down desk still gets every operational layer and figure. The retired
+ids (`carto-positron`, `carto-dark`, the OpenFreeMap ids) still resolve through the catalog's aliases;
+OpenFreeMap itself is no longer offered. The `theme-switch`'s `initial` is set to
 `"light"`, matching `theme.mode`, so the switch and the app agree at load and the first toggle is a
 genuine change of mode rather than a correction.
 
 **What an export carries.** The exported map spec's `baseMap` is the **authored** basemap
-(`carto-positron`), or the reader's **explicit pick** if they made one. Never the theme pairing. A
+(`vt-gray`, an ESRI `VectorTileLayer` + `styleUrl`), or the reader's **explicit pick** if they made one. Never the theme pairing. A
 reading exported in dark mode is byte-identical to the same reading exported in light — a spec that
 serialised the pairing would hand two readers of the same map two different maps.
 
 **Arabic / RTL.** `lang-switch` ships `en` + `ar`. In RTL the rail's `dock` mirrors to `right`, the map
-control cluster mirrors with it, and the three state labels are translated but the **published class codes
+control cluster mirrors with it (to the top-left — the standard controls mirror themselves; the app adds
+no RTL rules of its own for them), and the three state labels are translated but the **published class codes
 are not** (`AE`, `Zone D`, `Very High`) — a zone code is an identifier, and translating it would break the
 one thing a reader can check against the source.
 
@@ -836,10 +845,10 @@ Every major capability of the platform: where this design uses it, or the reason
 
 | Capability | Used here? |
 |---|---|
-| `map` | ✅ the hero, with the house control cluster (zoom · fit · layers · basemap · legend) top-right. Bus **sink** only — it receives selection and flash, and emits nothing (§2.9 G6) |
+| `map` | ✅ the hero, with the standard map controls (zoom in · zoom out · home | layers · basemap · legend · full screen) top-right; the Layers / Basemap drawers are resizable (260–520 px, pointer and arrow keys). `Esc` closes one thing at a time: an open popup first, then the open drawer, then the app's own steps (legend filter → selection → scope). Bus **sink** only — it receives selection and flash, and emits nothing (§2.9 G6) |
 | `legend` (interactive) | ✅ filters the hazard underlay — click hides, shift-click isolates, `Esc` clears, counts keep `n of N` |
 | `layer-panel` | ✅ via the map's own layer drawer; no second docked copy — the rail is for the portfolio, not the layer list |
-| `basemap` | ✅ via the map's basemap drawer, keyless OSM/CARTO only |
+| `basemap` | ✅ via the map's basemap drawer — the shared keyless catalog (OpenStreetMap first; Esri and CARTO entries are tagged non-commercial); the theme pair is OSM Gray / OSM Gray Dark |
 | `measure` | ❌ **deliberately not.** Measuring a distance to a hazard edge is the single-address product's device (§2.3.3) and would invite a per-property reading |
 | `draw` / `sketchComplete` → `selectByGeometry` | ❌ **deliberately not.** A sketched footprint is the triage/investigation gesture; here the population is defined by a *published classification*, which is the whole argument |
 | `status-bar` | ✅ bottom-right coordinate · zoom · scale · CRS |
@@ -972,6 +981,10 @@ here regardless of its quality, and one did (§3.3).
 | **Reporting geography — counties** | US Census Bureau, TIGERweb | `tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2022/MapServer/78` | `GEOID` · `BASENAME` | **stated in the layer**: *"January 1, 2022 vintage"* | **T24** the OPTIONS preflight returns 200 **with no `Access-Control-Allow-Origin` header**, so a preflighted request fails while a simple GET succeeds — send no custom headers |
 | **Reporting geography — tracts** (the join key and the register's placement frame) | US Census Bureau, TIGERweb | `…/tigerWMS_ACS2022/MapServer/6` | `GEOID` · `INTPTLAT` · `INTPTLON` · `BASENAME` | *"January 1, 2022 vintage"* | **T23** four published "California census tract" registers give four different counts (TIGERweb 9,129 · Cal OES 9,107 · FEMA NRI 9,106). NRI is a strict subset of TIGERweb: 23 missing, of which **22 are water tracts** — joining *from* TIGERweb yields 23 rows with no risk record, and painting them as zero risk paints the Farallones hazard-free |
 | **Earthquake-induced landslide — the statutory twin of liquefaction** | California Geological Survey | **none — absent from the open catalogue** | — | — | **T12** the Seismic Hazards Mapping Act creates **two** Zones of Required Investigation; only liquefaction and the 38-polygon *overlap* of the two are served. **This lane renders empty with its citation and is never filled from a susceptibility model** (a susceptibility raster and a landslide inventory both exist and neither is a regulatory zone) |
+
+> **Upstream change, 2026-10-13.** `tigerWMS_ACS2022/MapServer/6` now answers **8,057** CA tracts, the 2010 geography,
+> under its "January 1, 2022 vintage" label. The shipped register keys on NRI's tract GEOIDs and is unaffected. The live suite's T23
+> reads the 2020 tract register from `tigerWMS_Census2020/MapServer/6` (9,129) and asserts the ACS2022 regression separately (T23a).
 
 ### 3.2 The proprietary lane — generated, seeded, labelled
 
@@ -1973,16 +1986,18 @@ Beyond the generic build gate, this app is verified against the things it specif
 - [ ] The app **opens on a view where its own argument is visible** — the coverage-state chart and the
       third bar both in the first screen, confirmed by screenshot, not by reasoning.
 - [ ] Basemap keyless; nothing blocks first paint on a slow tile.
-- [ ] RTL: the rail mirrors, the map cluster mirrors, and the published class codes are **not** translated.
+- [ ] RTL: the rail mirrors, the map cluster mirrors (top-left), and the published class codes are **not** translated.
+- [ ] `Esc` with a popup and a drawer open closes the popup first, then the drawer, then the app's own steps.
+- [ ] The Layers / Basemap drawer resizes by pointer **and** arrow keys, clamped 260–520 px.
 
 **The basemap follows the theme** — *asserted in a real browser, because a theme swap calls `setStyle()`,
 which drops every source and every layer. If re-hydration is late or partial the reader gets a bare
 basemap with the positions gone, while every non-visual assertion stays green: the register is still in
 memory and the DOM still says 20,000.*
 - [ ] **First paint is in the authored mode** (`light`) and draws the **authored basemap**
-      (`carto-positron`) — confirmed with the browser emulating a **dark-mode** desk, not merely on the
+      (`vt-gray`) — confirmed with the browser emulating a **dark-mode** desk, not merely on the
       machine that happens to be running the suite.
-- [ ] A light→dark toggle **changes the basemap tiles** (`light_all` → `dark_all`, read off the live
+- [ ] A light→dark toggle **changes the basemap** (`vt-gray` → `vt-gray-dark`, read off the live
       MapLibre style, never off the id the app believes it is showing) — and back again.
 - [ ] After each toggle the **operational layers are still drawn**: a non-zero
       `queryRenderedFeatures` count on the collateral layer, the hazard layers re-added, and the canvas

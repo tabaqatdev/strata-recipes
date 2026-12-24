@@ -543,7 +543,7 @@ never a number asserted in this recipe; the figures that *are* printed are measu
 │   │   method: one-sided binomial exceedance vs the     │  │  NEAR IN TIME (same cell, +/- 6 h)   xx      │
 │   │   book rate, BH q<0.05 over 1,802 cells            │  │   A-1039  14:11  card  in review            │
 │   └────────────────────────────────────────────────────┘  │   A-1031  13:48  card  closed - no SAR      │
-│   ┌ control cluster (zoom · fit · layers · basemap · legend)┐                                           │
+│   ┌ standard map controls · drawers resize 260–520 px ──────┐                                           │
 │   └──────────────────────────────────────────────────────┘  │  [ Open in case system ] (only if a       │
 │   LEGEND bottom-left, counts keep n of 1,802                 │    case-system URL template is           │
 │   coordinate · zoom · CRS bottom-right                       │    configured; absent otherwise)         │
@@ -925,8 +925,8 @@ is specified in full in §2.11 with a named fallback.
             "children": [
               { "kind": "widget", "widget": { "id": "the-map", "type": "map",
                   "props": { "config": { "$ref": "layers.json" },
-                    "controls": { "navigation": true, "layerList": true, "basemapSwitcher": true,
-                                  "legend": true, "scale": true, "cluster": false, "position": "top-right" } } } },
+                    "mapControls": { "scale": true,
+                                     "basemap": { "theme": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" } } } } } },
               { "kind": "panel", "dock": "float", "title": "Rate card", "width": 360,
                 "minWidth": 300, "maxWidth": 520, "children": [
                 { "kind": "widget", "widget": { "id": "rate-headline", "type": "kpi",
@@ -1011,10 +1011,17 @@ is specified in full in §2.11 with a named fallback.
   over the current view (§2.10 G8).
 - `siblings` is the shipped `table`, capped at a 180 px viewport and labelled with its count. It is **not**
   the queue: it lists the selected alert's near-in-time neighbours in the same cell.
-- The map's `controls.cluster` is **`false`**. Clustering point features into numbered bubbles is a
-  raw-count hotspot with a different name, and §2.3.7 forbids it.
-- The map's `controls.legend` is the interactive legend; **`legend.props.layers` is deliberately not
-  authored**, so the legend reads the store's layers live.
+- **The map carries the standard map controls** (`@strata/map-controls`): the fixed cluster top-right —
+  zoom in · zoom out · home | layers · basemap · legend · full screen — which the app never reorders or
+  removes. The legacy `controls` block (`navigation` / `layerList` / `basemapSwitcher` / `legend` /
+  `position`) is now that fixed cluster; `mapControls` carries only what varies: no tools, the
+  `scale` flag, and the basemap pair. The Layers / Basemap drawer is **resizable** by its edge grip
+  (drag or ←/→, Shift ×3, Home / End), 260–520 px; the dragged width is session state and never saved.
+- **No point clustering.** Clustering point features into numbered bubbles is a raw-count hotspot with a
+  different name, and §2.3.7 forbids it: no layer carries a `featureReduction` and nothing clusters at
+  runtime (the old `controls.cluster: false` flag is gone with the legacy block).
+- The cluster's Legend button (and `G`) toggles the interactive legend; **`legend.props.layers` is
+  deliberately not authored**, so the legend reads the store's layers live.
 - **`status-bar` takes a live maplibre `Map` as a required prop, and JSON cannot carry one.** The app
   supplies it through `StrataApp.context` or by reaching the map through the `MapRegistry`. The
   `coordinates` widget is the registry-based alternative if the instance is not otherwise reachable.
@@ -1084,10 +1091,12 @@ desk, and a light field of 1,802 cells at 3 a.m. is a hostile object. A `theme-s
     "light":     "#F4F6F8",   "dark":      "#0E1116"
   },
   "fonts": { "scale": "default", "family": "Inter, system-ui, sans-serif" },
-  /* Keyless, OSM-derived, and PINNED as a raster pair: a raster tile screenshots and prints as
-     exactly what was on screen, with no GL style document to fetch and fail on a locked-down
-     desk inside a bank's network. */
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark" },
+  /* Keyless, OSM-derived, commercial-ok: the catalog's FAINT-SHADING pair (VersaTiles OSM Gray /
+     Gray Dark). The cells are alpha-40 verdict fills, and OpenStreetMap's busy ground (green terrain,
+     blue water, coloured roads) competed with them; the gray pair keeps the street network quiet
+     underneath. Both are GL styles fetched from tiles.versatiles.org — a locked-down desk must allow
+     (or proxy) that one host. */
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" },
   "variables": {
     "--strata-radius-md": "6px",
     "--strata-elevation-2": "0 6px 18px rgba(0,0,0,.42)",
@@ -1154,7 +1163,8 @@ and a selection means nothing about the data.
 Colouring alerts by severity or sizing them by anything would put a **count-shaped** read on the map, which
 §2.3.7 forbids; severity lives in the queue as a glyph and a word. Never `esriSMSPath`.
 
-**The map follows the theme.** Switching light↔dark swaps the basemap to its pair. Three rules keep that
+**The map follows the theme.** Switching light↔dark swaps the basemap to its pair (`vt-gray` ↔
+`vt-gray-dark`, set as the map controls' `themeBasemaps`). Three rules keep that
 honest and this app obeys all three: the **authored basemap wins on mount** (the swap fires on a *change*
 of mode, and `theme-switch`'s `initial` is set to `"dark"` to match `theme.mode`, so the two agree at
 load); an **explicit pick outranks the theme**, and the drawer then ticks exactly that row; and the swap is
@@ -1320,11 +1330,11 @@ Every major capability of the platform: where this design uses it, or the reason
 
 | Capability | Used here? |
 |---|---|
-| `map` | ✅ the hero, upper 55 %, with the house control cluster (zoom · fit · layers · basemap · legend) top-right. Bus **sink** by default; made a source for `featureSelect` by the §2.10 G1 bridge |
+| `map` | ✅ the hero, upper 55 %, with the standard map controls (zoom in · zoom out · home \| layers · basemap · legend · full screen) top-right; the Layers / Basemap drawer resizes 260–520 px. Bus **sink** by default; made a source for `featureSelect` by the §2.10 G1 bridge |
 | `legend` (interactive) | ✅ filters the cells layer by verdict — click hides, shift-click isolates, `Esc` clears, rows keep `n of 1,802`. `props.layers` deliberately not authored |
 | `layer-panel` | ✅ via the map's own layer drawer — that is where the three rule-geography layers are turned on and off, each row carrying its status word. No second docked copy |
-| `basemap` | ✅ via the map's basemap drawer, keyless OSM/CARTO only |
-| Point clustering (`controls.cluster`) | ❌ **explicitly off.** A numbered cluster bubble is a raw-count hotspot with a different name (§2.3.7) |
+| `basemap` | ✅ via the map's basemap drawer — the vendored catalog's keyless basemaps; Follow the theme draws the faint-shading pair `vt-gray` / `vt-gray-dark` |
+| Point clustering | ❌ **explicitly off** (no `featureReduction`, no runtime clustering). A numbered cluster bubble is a raw-count hotspot with a different name (§2.3.7) |
 | `measure` | ❌ **deliberately not.** There is no distance question in this app, and a measuring tool would invite a proximity reading the design refuses (§2.3.3) |
 | `draw` | ✅ the investigation footprint — the app's second gesture. Emits nothing on the bus as shipped, so the app bridges it (§2.10 G3) |
 | `selectByGeometry` | ⚠ **authored behaviour, unauthored wire.** The dispatcher exists; `<StrataApp>` supplies no host callback, so the app runs the spatial scope on its own bus subscription (§2.10 G3) |
@@ -2195,7 +2205,8 @@ exactly:
    duplicate the geometry per row**: 1,802 polygons joined in memory by `GEOID` is the whole reason this
    app is small.
 
-**5.5 — The map spec.** `layers.json`, genuine ESRI Web Map JSON, EPSG:4326, keyless OSM/CARTO basemap.
+**5.5 — The map spec.** `layers.json`, genuine ESRI Web Map JSON, EPSG:4326, keyless basemap: OSM Gray
+(VersaTiles, catalog id `vt-gray`) authored as a `VectorTileLayer` + `styleUrl`.
 Six operational layers: `cells` (the ZCTA polygons, `layerType: "GeoJSON"`), `alerts` (the generated
 points), `estate` (the FDIC offices, off by default), and the three rule layers `rule-hifca`,
 `rule-gto-msb`, `rule-gto-rre` — the last **off by default** because its status is not established
@@ -2270,7 +2281,7 @@ verified against the things it specifically claims.
 
 **The rule the whole product rests on**
 - [ ] **No raw-count hotspot is reachable anywhere.** Assert it four ways, because it can come back four
-      ways: `controls.cluster` is `false`; no renderer anywhere classes on a count field; neither
+      ways: no layer clusters its points (no `featureReduction`); no renderer anywhere classes on a count field; neither
       `hotspot()` nor `hexbinDensity()` is called at build time or at runtime; and no export column is a
       bare count without its denominator beside it.
 - [ ] **No number reaches the screen without its denominator.** Drive the app to a `nodata` cell and assert
@@ -2347,8 +2358,9 @@ verified against the things it specifically claims.
       the rate card greys out** with the sentence explaining that a drawn shape has no published
       denominator. A build that computes a rate for a sketched polygon is wrong (§2.2).
 - [ ] Keyboard: `↑`/`↓` move the queue highlight, `Enter` adopts and releases, `Home` jumps to the top,
-      `L`/`B`/`G`/`F` drive the map chrome, `Esc` unwinds **one thing at a time** — cell scope first, then
-      selection, then the footprint.
+      `L`/`B`/`G`/`F` drive the map chrome (`G` toggles the legend), `Esc` unwinds **one thing at a
+      time** — an open popup first, then an open Layers / Basemap drawer (the map controls'
+      `controls.escape()`), then the app's own steps: cell scope, selection, the footprint.
 - [ ] The legend filters rather than fades, isolates on shift-click, clears on `Esc`, and keeps `n of 1,802`.
 - [ ] The deep link round-trips **all three** of the window (`?win=`), the basis (`?basis=`) and the
       compound scope (`?where=`). A reading restored on the wrong basis is a wrong reading, so assert the
@@ -2356,7 +2368,8 @@ verified against the things it specifically claims.
 - [ ] The five-minute timer fires, the as-of stamp moves, and the extract is genuinely re-read — not merely
       re-emitted (§2.10 G11).
 - [ ] Panels resize from the pointer **and** the arrow keys and stay readable at their floors: queue at
-      220 px, detail at 300 px, rate card at 300 px.
+      220 px, detail at 300 px, rate card at 300 px — and the map's Layers / Basemap drawer from its grip,
+      clamped 260–520 px.
 - [ ] At phone width the outer splitter re-weights, the inner one collapses to a column, the detail panel
       docks `bottom`, no column is dropped, and the **page body never scrolls horizontally** — the queue
       scrolls inside its own container.
@@ -2369,7 +2382,7 @@ verified against the things it specifically claims.
 - [ ] The app **opens on a view where its own argument is visible** — the queue's first rows, a rate card
       with a real denominator, and at least one purple cell in frame — confirmed by screenshot, not by
       reasoning.
-- [ ] First paint is in the authored mode (`dark`) with the authored basemap (`carto-dark`), confirmed with
+- [ ] First paint is in the authored mode (`dark`) with the authored basemap (`vt-gray-dark`), confirmed with
       the browser emulating a **light-mode** desk.
 - [ ] A dark↔light toggle changes the basemap tiles and the operational layers are **still drawn** after it
       (a non-zero `queryRenderedFeatures` count on `cells`) — a theme swap calls `setStyle()`, which drops

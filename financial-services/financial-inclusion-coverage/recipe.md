@@ -34,7 +34,7 @@ and the 90-day branch-closing notice.
 | **Near-real-time by REFRESH, not streaming** | the estate is a stated configuration as of a date. `refreshIntervalSeconds` / `timer → refresh` is the honest mechanism; nothing here is a live feed |
 | **No per-feature write path** | read-only until the auth/editing release. Nothing is proposed, approved or filed from this app |
 | **Team-level views, not per-user row entitlements** | fine-grained per-officer or per-branch entitlement waits on the auth release, so the design assumes a shared, team-level reading |
-| **On-prem behind the perimeter** | **no keyed provider and no external call the app cannot make from inside a bank's network.** Every source below is ingested at **build time**; the shipped app calls no public host at runtime |
+| **On-prem behind the perimeter** | **no keyed provider and no external call the app cannot make from inside a bank's network.** Every source below is ingested at **build time**; the shipped app calls no public host at runtime **except the OpenStreetMap basemap tiles it opens on** (2026-10-14 decision); *No basemap (on-prem)* turns those off |
 | **Templates ship synthetic data** | the proprietary lane is synthetic, **seeded** (the seed is recorded in §5), derived from published *figures* rather than from published *geometry*, and labelled on screen. **Public data is never synthesized** — a lane with no source renders **empty with its citation** |
 | **Aggregates only** | no individual is ever the unit of anything on screen or in an export; every count keeps its denominator |
 
@@ -569,9 +569,8 @@ single scalar, and this app's entire point is that the scalar depends on a choic
         "children": [
           { "kind": "widget", "widget": { "id": "the-map", "type": "map",
               "props": { "config": "<layers.json — §5>",
-                         "controls": { "navigation": true, "layerList": true,
-                                       "basemapSwitcher": true, "scale": true,
-                                       "legend": false, "cluster": true } } } },
+                         "mapControls": { "scale": true,
+                                          "basemap": { "initial": "none" } } } } },
 
           { "kind": "panel", "id": "def-card", "dock": "float", "title": "The definition in force",
             "width": 300, "minWidth": 240, "maxWidth": 420, "open": true,
@@ -636,9 +635,26 @@ liveness.
   },
   "fonts":     { "scale": "spacious" },
   "variables": { "--strata-radius-md": "6px", "--strata-elevation-1": "0 1px 2px rgba(0,0,0,.10)" },
-  "basemap":   { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap":   { "follow": true, "light": "osm", "dark": "osm-dark" }
 }
 ```
+
+**Map controls and basemap (as built, `@strata/map-controls` 1.0.2).** The map carries the standard
+cluster — zoom in · zoom out · home | layers · basemap · legend · full screen, top-right — with **no
+tools**; its legend button toggles the one interactive legend (`G`), so there is still exactly one
+legend. The Layers / Basemap drawer is **resizable** by its edge grip (drag, or `←`/`→` with `Shift`,
+`Home`/`End`), clamped to the library default **260–520 px**; the dragged width is session state. The
+map **opens on OpenStreetMap, following the theme** (2026-10-14 decision): light → **`osm`**, dark →
+**`osm-dark`** (keyless, commercial-ok). The cold load therefore requests OSM tiles; the **No basemap
+(on-prem)** row under the layer list returns to a blank ground that requests nothing, and a theme flip from
+there never starts requesting tiles. Trade-off: the tract classes are 40/255 fills, and the two
+definition-sensitive classes read more weakly on the busy OSM ground than on OSM Gray (`vt-gray`), which
+stays one click away in the gallery. Every gallery basemap is a keyless catalog id; retired ids (`carto-positron`,
+`carto-dark-gl`, OpenFreeMap) are not authored — the catalog's aliases still resolve them, and
+OpenFreeMap is no longer offered. *(2026-10-13, `@strata/map-controls` 1.0.3.)* Both halves of the pair sit
+under Recommended without `recommendedExtras`; the tract / office popup takes the controls' own themed card
+(light / dark, from the `--smc-*` tokens) and stacks above an open drawer — the app keeps no popup CSS of its own;
+the drawer grip swallows its own arrow keys, so the app's key handler no longer special-cases it.
 
 Dark-mode role hexes (applied by the `theme-switch` preset; listed so both modes are measured, not
 eyeballed): fg `#E8EDF2` · muted `#A9B5C0` · primary `#7FB2F0` · warning `#F0B357` · danger `#FF9166` ·
@@ -709,10 +725,10 @@ reflects — the release gesture works from either end.
 
 | Capability | Where this design uses it — or why not |
 |---|---|
-| `map` widget + `layers.json` | The hero. Four operational layers (§3), house chrome, keyless OSM/CARTO basemap. |
+| `map` widget + `layers.json` | The hero. Four operational layers (§3), the standard map controls (no tools), **OpenStreetMap at first paint**, following the theme to OpenStreetMap Dark (`osm` / `osm-dark`); *No basemap (on-prem)* is one click away. |
 | `kpi` (+ `stat`, `sparkline`) | The three scoreboard numerals; `stat` computes them live from the bound source, sparklines are the measured 2019→2025 series. |
 | `chart` | *Population by coverage class* — the bar chart is also the class selector (`categorySelect`). |
-| `legend` (interactive) | Class isolation as a real `definitionExpression`. `map.controls.legend` is set **false** so there is exactly one legend. |
+| `legend` (interactive) | Class isolation as a real `definitionExpression`. The map controls' legend button (`G`) toggles this same legend, so there is exactly one legend. |
 | `table` | The foot list, source-bound, with adopt/release and CSV export. |
 | `filter` | The definition chips — the only shipped emitter that produces a `filterChange` from user-chosen criteria. |
 | `feature-info` | **Not used** — the tract popup (genuine ESRI `popupInfo`) already carries the full reading, and a second detail pane would compete with the map for the page. |
@@ -1124,6 +1140,14 @@ $ for y in 2019..2025: curl -s "https://api.fdic.gov/banks/sod?filters=STALPBR:C
 > **5,491** branch records (5,417 full-service physical) as of 30 June 2025. Different collection, different
 > as-of date, different inclusion rule. **Never mix them in one figure**: this app measures the *current*
 > reading from `locations` and the *series* from SOD, and says so under each.
+>
+> **Re-read 2026-10-13 (data refresh):** `locations` now serves index `locations_20261009090008` (created
+> 2026-10-09): **5,539** offices, **5,371** full-service physical; at 6 dp, 211 offices share 103 points. The app
+> was re-ingested on it: beyond B 2,071,131 / 598, definition-sensitive 1,791,811 / 475, delta −921,661
+> (beyond A unchanged at 1,149,470 / 317). The figures elsewhere in this recipe are the 2026-08-14 build's.
+> **Upstream change, same day:** `tigerWMS_ACS2022/MapServer/6` now answers **8,057** CA tracts (the 2010
+> geography) under its 2022 label; the shipped 9,129 GEOIDs match `tigerWMS_Census2020/MapServer/6`, which the
+> live suite and `build/fetch-sources.mjs` now read (T1a asserts the regression separately).
 
 ### 4.5 The ATM lane — verified absent
 
@@ -1363,8 +1387,10 @@ word for it.
 14. A row click flies to **that tract**, flashes it and opens its popup; **clicking it again releases** —
     highlight cleared, popup closed.
 15. A definition chip change pushes `?where=…`; reloading that URL reproduces the same reading.
-16. Keyboard: `L` layers · `B` basemap · `G` legend · `F` fit · `Esc` unwinds one thing at a time. Panel
-    resize grips take `←`/`→` with `Shift` for a larger step.
+16. Keyboard: `L` layers · `B` basemap · `G` legend · `F` fit · `Esc` unwinds one thing at a time, in
+    the house order — an open **popup** first, then the open **drawer**, then the app's own chain
+    (selection → isolation → hidden classes → chips → extent). Panel resize grips — the app's panels and
+    the map controls' Layers / Basemap drawer (260–520 px) — take `←`/`→` with `Shift` for a larger step.
 
 **The build assertions (fail the build, not the review)**
 17. Tract count **9,129**; FFIEC↔TIGER join orphans **0 both directions**; `SUM(POP2020) = 39,538,223`.
@@ -1376,7 +1402,8 @@ word for it.
 
 **Theme**
 21. Both modes measured, not eyeballed: the §2.4 text table re-computed, every row ≥ 4.5:1.
-22. Switching light↔dark swaps the basemap to its pair and the authored basemap survives first paint.
+22. Switching light↔dark swaps the basemap to its pair (`osm` ↔ `osm-dark` under *Follow the theme*,
+    on from first paint); `"none"` (the on-prem row) belongs to neither theme, so a flip never swaps it.
 
 The general build gate applies on top of this: [`building-apps.md`](../../../../strata/docs/guide/building-apps.md) §7.
 

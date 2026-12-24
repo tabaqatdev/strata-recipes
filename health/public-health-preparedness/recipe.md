@@ -93,7 +93,7 @@ Recorded California lanes live in `.private/data_sources/data_sources_ca.md` and
 | **Population + vulnerability** | **Cal OES republication of CDC/ATSDR SVI 2022**, tract, 9,109 rows, 39,356,104 people, `RPL_THEMES` · `EP_NOVEH` · `EP_UNINSUR` | **bound.** 68 tracts suppressed as `-999`, holding 99,070 people (PHP-16) |
 | **Operational Area frame** | **HCAI `CA_Counties`** layer **15** — 58 counties carrying **both** county-name forms | **bound** — it is the join reconciliation key (PHP-21) |
 | **Air transport** | **Caltrans Hospital Heliports** — 170 permitted pads | **bound as labelled context only** — no key to the licence register (PHP-14) |
-| **Ambulance bases** | Cal OES `AmbulanceServices` layer 1 — 209 base-of-operations addresses | **bound as labelled context only.** No response time may be computed from it |
+| **Ambulance bases** | Cal OES `AmbulanceServices` layer 1 — 209 base-of-operations addresses | **bound as labelled context only.** No response time may be computed from it. **Since 2026-10-13 the service answers `499 Token Required` and is gone from the publisher’s listing** — the app ships the 2026-08-24 snapshot and says so |
 | **Surveillance** | **CDC NSSP ED-visit trajectories** (open, keyless, weekly) | **statewide only.** California publishes **zero** county-level values — 11,774 of 11,977 CA rows read `Data Unavailable` (PHP-18). The county slot renders **empty with its citation** |
 | Syndromic detail (CalSyS / ESSENCE) | credentialed | **401, zero-byte body** (PHP-19). Named on screen as the slot the customer fills behind its own perimeter. **Never generated** |
 | Alternate-care-site inventory | Cal OES `COVID19_Medical_Surge_Facilities_ESF8` | ⛔ **DISQUALIFIED.** 919 of 955 rows carry no attributes and stack on one identical coordinate (PHP-15). The lane renders **EMPTY with its citation** |
@@ -793,8 +793,10 @@ Only registry widgets and only manifest config keys. `$ref` marks the map spec t
             "children": [
               { "kind": "widget", "widget": { "id": "map", "type": "map",
                   "props": { "config": { "$ref": "layers.json" },
-                    "controls": { "navigation": true, "layerList": true, "basemapSwitcher": true,
-                                  "legend": true, "scale": true, "cluster": true, "position": "top-right" } } } },
+                    /* the standard map controls: the fixed cluster top-right, resizable drawers,
+                       Esc = popup → panels → app. No tools. */
+                    "mapControls": { "scale": true,
+                                     "basemap": { "theme": { "light": "vt-gray", "dark": "vt-gray-dark" } } } } } },
               { "kind": "widget", "widget": { "id": "map-note", "type": "text", "props": { "as": "p",
                   "content": "Straight-line nearest-site assignment · no routing engine · no travel time or distance is claimed. 9.2 % of the exposed population lives in a household with no vehicle (measured, tract level)." } } }
             ]},
@@ -899,7 +901,7 @@ from across a conference table. Nothing glows, nothing pulses and nothing rotate
   },
   "overrides": { "kpi":   { "--strata-mono": "'IBM Plex Mono', ui-monospace, monospace" },
                  "gauge": { "--strata-mono": "'IBM Plex Mono', ui-monospace, monospace" } },
-  "basemap": { "follow": true, "light": "carto-positron", "dark": "carto-dark-gl" }
+  "basemap": { "follow": true, "light": "vt-gray", "dark": "vt-gray-dark" }
 }
 ```
 
@@ -960,7 +962,7 @@ stay readable.
 | **Multi-page** | Two pages: the **Board** (fixed) and **Assumptions** (scroll, the long-form method). `page-nav` in the header |
 | **App-shell `header`/`footer`** | Header carries the title, the scenario control, page-nav and the theme switch; footer carries the not-a-certification line, which must be true as long as the data is on screen |
 | **`splash`** | One dismissible `once:true` overlay whose entire job is the sentence *"this is a scenario screen, not a status board"* |
-| **`map`** | The boxed centre map, with the house control cluster (navigation · layers · basemap · legend · scale) |
+| **`map`** | The boxed centre map, with the standard map-controls cluster (zoom in · zoom out · home \| layers · basemap · legend · full screen); one drawer at a time, **resizable** by its edge grip (drag or arrow keys, 260–520 px); `Esc` closes an open popup first, then the drawer, then the app's own steps. Basemap: the faint-shading pair `vt-gray` / `vt-gray-dark`, so the 40/255 choropleth and the area outlines read on a quiet ground |
 | **`legend` (interactive)** | On by default and **filters rather than fades** — click an exposure class to hide it, shift-click to isolate, `Esc` clears. Counts show `n of N` |
 | **`layer-panel`** | **Not used as a widget** — the map's own layer drawer is the house chrome and a second layer list on a board this dense is noise |
 | **`basemap` widget** | **Not used as a widget** — the basemap radio lives in the map's drawer, where the reader already is |
@@ -1031,8 +1033,8 @@ control). **`button` / `menu` → `buttonClick` is not yet shipped and is theref
 
 **Whatever adopts also releases.** A second click on a break-first row clears the selection: the map drops
 the highlight, closes the popup, stops flying, the site column returns to the full disqualified set and the
-detail panel returns to its empty text. `Esc` unwinds one thing at a time — clear the map selection first,
-then the chart filter, then the scenario.
+detail panel returns to its empty text. `Esc` unwinds one thing at a time — an open popup first, then an open
+drawer (the standard map-controls order), then the map selection, then the chart filter, then the scenario.
 
 ### 2.7 · Data bindings — widget → layer → fields → where verified
 
@@ -1124,7 +1126,7 @@ every host below is **keyless**. Traps are `PHP-n` and are reproduced literally 
 | **`oa-tracts`** | **The population denominator and the vulnerability profile** | California Governor's Office of Emergency Services (**Cal OES**), republishing CDC/ATSDR SVI 2022 | `https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/CA_SVI_2022_tract/FeatureServer/0` | `FIPS` `COUNTY` `E_TOTPOP` `RPL_THEMES` `EP_NOVEH` `EP_UNINSUR` `E_AGE65` + `returnCentroid` | Index vintage **SVI 2022** on **2018–2022 ACS**; `lastEditDate` **2024-11-04** | **PHP-16** suppression is a **populated `-999`**, never null — `IS NULL` returns 0 on every field. 68 California tracts are suppressed on the overall index and they hold **99,070 people**. **PHP-17** `returnCentroid=true` works although the layer does not advertise `supportsReturnGeometryCentroid`, and returns the layer's own SR unless `outSR` is set. **PHP-23** the layer advertises `Create,Delete,Update,Editing` **unauthenticated** — bind read-only |
 | **`oa-frame`** | **The Operational Area frame** — 58 counties, and the name-join reconciliation key | HCAI, republishing US Census TIGER 2020 | `https://services5.arcgis.com/fMBfBrOnc6OOzh7V/arcgis/rest/services/CA_Counties/FeatureServer/15` | `NAME20` `NAMELSAD20` `GEOID20` `INTPTLAT20` `INTPTLON20` | TIGER **2020**; `lastEditDate` **2023-04-17** | **PHP-22 there is no layer 0** — it is layer **15**, and the layer name (`tl_2020_06_county20`) differs from the service name. **PHP-21** it carries **both** join forms — `NAME20` = `Yuba` matches the licence spine, `NAMELSAD20` = `Yuba County` matches the tract layer. It is the only layer in this set that does |
 | **`heliports`** | **Air-transport context** — permitted hospital heliports | California Department of Transportation (**Caltrans**), Division of Aeronautics | `https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHaviation/Hospital_Heliports/FeatureServer/0` | `FACILITY` `MAPLABEL` `CITY` `COUNTY` `AGL_FT` `FAACODE` `URL` | No `editingInfo` published — **no machine-readable vintage** | **PHP-9** served in **wkid 2875** (California State Plane Zone 5, **US survey feet**) — the layer `extent` is in feet and is useless as a viewpoint. **PHP-10** `FAACODE`/`FAANUM` are a **single space** on 44 of 170 and `COUNTY` on 1, so `IS NOT NULL` reports 170 populated on all three. **PHP-11** `AGL_FT = 0` on 71 of 170. **PHP-12** 164 of 170 `URL`s are plain `http://`. **PHP-13** the permitted coordinate differs from the plotted one on 131 of 170. **PHP-14** **there is no key to the licence register** — 1 exact name match of 170 |
-| **`ambulance`** | **Ambulance-base context, labelled as such** | Cal OES, from USGS structures | `https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/AmbulanceServices/FeatureServer/1` | `NAME` `ADDRESS` `CITY` `ZIPCODE` | Source `LOADDATE` **2016-08-12**; republished 2025-08-28 | **PHP-22 no layer 0** — it is `/1`. And the substantive one: the layer carries **base-of-operations addresses only — no units, no staffing, no response zones**, so **no response time may ever be computed from it.** The app says this on screen rather than implying a capability it cannot measure |
+| **`ambulance`** | **Ambulance-base context, labelled as such** | Cal OES, from USGS structures | `https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/AmbulanceServices/FeatureServer/1` | `NAME` `ADDRESS` `CITY` `ZIPCODE` | Source `LOADDATE` **2016-08-12**; republished 2025-08-28. **2026-10-13: `499 Token Required` on root, `/0` and `/1`; absent from the 959-service listing, so withdrawn rather than renamed — snapshot of 2026-08-24 kept, no token added** | **PHP-22 no layer 0** — it is `/1`. And the substantive one: the layer carries **base-of-operations addresses only — no units, no staffing, no response zones**, so **no response time may ever be computed from it.** The app says this on screen rather than implying a capability it cannot measure |
 | **`nssp-weekly`** | **The surveillance lane — the only open value in it** | US Centers for Disease Control and Prevention, **National Syndromic Surveillance Program** | `https://data.cdc.gov/resource/rdmq-nq56.json` | `week_end` `geography` `county` `percent_visits_covid` `percent_visits_influenza` `percent_visits_rsv` `ed_trends_covid` `trend_source` `fips` | Rows updated **2026-08-19**; latest week ending **2026-08-15** | **PHP-18 California publishes no county-level value at all.** 11,774 of 11,977 California rows read `Data Unavailable`; the 203 rows that carry a value are all `county = 'All'`, `trend_source = 'State'`. Texas publishes **49,735** county-level values on the same feed. **The lane is real, national, and empty here** |
 
 ### 3.2 · Lanes that render EMPTY, with their citation
@@ -1151,7 +1153,7 @@ and printed in the footer and in every export:
 > Emergency Services (Cal OES) · California Department of Transportation (Caltrans) · US Centers for Disease
 > Control and Prevention / Agency for Toxic Substances and Disease Registry (CDC/ATSDR Social Vulnerability
 > Index 2022) · US Centers for Disease Control and Prevention (National Syndromic Surveillance Program) ·
-> US Census Bureau · OpenStreetMap contributors and CARTO (basemap) — **no warranty; screening use only.**
+> US Census Bureau · OpenStreetMap contributors · ESA WorldCover 2021 · VersaTiles (basemap) — **no warranty; screening use only.**
 
 The seismic ratings dataset is published **CC-BY** by HCAI; the SVI carries CDC/ATSDR's own attribution
 string on its CDC-hosted original.
@@ -1950,7 +1952,7 @@ A. /new-app — a "Break First — Public Health Preparedness" app on the ops-co
    success #186a3b, info #0f5c9c, warning #8a5300, danger #a32020, light #f4f6f8, dark #16202a;
    app-bg #f4f6f8, panel-bg #ffffff, fg #16202a, muted #4a5a68, border #d3dbe3;
    radius-lg 10px, motion-base 120ms; kpi + gauge overrides to IBM Plex Mono for tabular numerals;
-   theme.basemap { follow:true, light:"carto-positron", dark:"carto-dark-gl" }).
+   theme.basemap { follow:true, light:"vt-gray", dark:"vt-gray-dark" }).
    App-shell HEADER: title + page-nav (tabs) + theme-switch with initial:"light" (match theme.mode)
    + the scenario `filter`. App-shell FOOTER: the not-a-certification line from §2.3 verbatim.
    splash { once:true } carrying ONE sentence: "This is a scenario screen, not a status board."
@@ -2020,7 +2022,7 @@ C. /analyze — build the three precomputed sources. This is where the app's ari
        top-quartile-SVI tract, 8 tracts / 9,217 people with no estimate. If any of these moves,
        the source moved — re-run §4 before shipping, do not adjust the assertion.
 
-D. /create-map — layers.json, EPSG:4326, OSM/CARTO basemap (carto-positron; the theme owns the pair).
+D. /create-map — layers.json, EPSG:4326, keyless OSM-derived basemap (vt-gray; the theme owns the pair).
    Operational layers in draw order: oa-frame (outline) · oa-board (choropleth) · ambulance (context)
    · heliports (context) · ed-sites (on top). initialState.viewpoint framed on California.
 
@@ -2089,7 +2091,7 @@ I. Honesty pass — the surfaces the category requires, checked one by one.
    - the empty lanes are NAMED containers, not absences: the alternate-care-site lane with its
      citation and the reason it was refused (PHP-15); the county surveillance slot with CalSyS /
      ESSENCE named as what fills it (PHP-18/19).
-   - keyboard: L layers · B basemap · G legend · F fit · Esc unwinds ONE thing at a time.
+   - keyboard: L layers · B basemap · G legend · F fit · Esc unwinds ONE thing at a time (popup → drawer → app).
    - a deep link round-trips the scenario (connection 6).
 ```
 
@@ -2279,4 +2281,26 @@ wired, which this design does not need.
 > Emergency Services (Cal OES) · California Department of Transportation (Caltrans) · US Centers for Disease
 > Control and Prevention / Agency for Toxic Substances and Disease Registry (CDC/ATSDR Social Vulnerability
 > Index 2022) · US Centers for Disease Control and Prevention (National Syndromic Surveillance Program) ·
-> US Census Bureau · OpenStreetMap contributors and CARTO — **no warranty; screening use only.**
+> US Census Bureau · OpenStreetMap contributors · ESA WorldCover 2021 · VersaTiles — **no warranty; screening use only.**
+
+
+> **Basemap set — superseded 2026-09-01.** Every reference above to a CARTO raster basemap has been
+> rewritten to the keyless **OpenFreeMap** vector pair. CARTO's raster CDN is no longer keyless: it
+> answers HTTP 200 with real map content and composites *"API KEY REQUIRED · carto.com/basemaps/apikey"*
+> across every tile, so a guard checking status code, host or the absence of a `key=` parameter passes
+> while the map is visibly branded. `tile.openstreetmap.org` fails the same way with a fixed
+> *"418 · Access blocked"* image. Only a screenshot caught either. The pair is now
+> `tiles.openfreemap.org/styles/{positron,dark}` — keyless end to end, style JSON, vector tiles,
+> glyphs and sprite alike — with Versatiles Eclipse, OpenFreeMap Liberty and OpenTopoMap offered
+> alongside. A vector basemap is authored as a genuine ESRI `VectorTileLayer` with a `styleUrl`;
+> only the raster entry keeps `templateUrl` and its `{level}/{col}/{row}` tokens. The suites assert
+> **behaviour**, not the URL: two different tiles must differ in bytes, and a style must parse with
+> every host it delegates to keyless too. See `strata/docs/troubleshooting.md` §5.
+
+> **Basemap set and map controls — superseded 2026-10-13.** OpenFreeMap is removed from the catalog (and
+> deny-listed); the pair above is now the catalog's faint-shading pair `vt-gray` / `vt-gray-dark`
+> (VersaTiles GL — style, tiles, glyphs and sprite on `tiles.versatiles.org`, `commercial-ok`). The map
+> widget's legacy `controls` flags are now `mapControls`: the standard cluster, one resizable drawer at a
+> time (edge grip, drag or arrow keys, 260–520 px), and Esc closes one layer per press — an open popup first,
+> then the drawer, then the app's own steps. Since map-controls 1.0.3 the library stacks a popup above an open
+> drawer (drawer 40 < popup 42 < cluster 43; the splash at 50), so the app carries no popup z-index of its own. The recipe keeps `scale: true`; the shipped app has never rendered a scale bar.
